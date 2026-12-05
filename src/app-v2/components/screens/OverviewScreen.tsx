@@ -370,7 +370,7 @@ export function OverviewScreen({ onNavigate }: {
               <p className="text-[11px] mt-0.5 text-muted-foreground">{m.sub}</p>
               <span className="mt-2 inline-flex text-[10px] font-semibold text-primary">{m.actionLabel}</span>
             </>);
-                return (<button key={m.label} type="button" onClick={m.action} className={`px-6 py-4 text-left transition-colors hover:bg-muted/60 focus:outline-none focus:ring-1 focus:ring-primary ${i < 2 ? 'sm:border-r sm:border-border' : ''}`} aria-label={`${m.label}: ${m.value}. ${m.actionLabel}`}>
+                return (<button key={m.label} type="button" onClick={m.action} className={`px-6 py-4 text-left transition-colors hover:bg-muted/60 focus:outline-none focus:ring-1 focus:ring-primary ${i < 2 ? 'sm:border-r sm:border-border' : ''}`}>
                   {content}
                 </button>);
             })}
