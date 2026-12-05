@@ -38,11 +38,19 @@ export interface Addon {
   validationChecklist: string[];
   whyItMatters: string;
   sourceUrl: string;
-  gates: { label: string; status: 'passed' | 'warning' | 'blocked' }[];
+  /** Things to look at for this add-on. Reminders only: the planner cannot evaluate them. */
+  reviewNotes: string[];
+  /** Set when the upstream project is retired; shown as a standing note. */
+  retired?: string;
 }
 
 const MS_PER_DAY = 86_400_000;
+/** Total control-plane price per cluster-hour while a version is in extended support. */
 export const EXTENDED_SUPPORT_HOURLY_RATE = 0.6;
+/** Control-plane price per cluster-hour in standard support. Paid on any version. */
+export const STANDARD_SUPPORT_HOURLY_RATE = 0.1;
+/** What upgrading actually saves: the extended price minus the standard price. */
+export const EXTENDED_SUPPORT_PREMIUM_HOURLY_RATE = 0.5;
 export const SUPPORT_HOURS_PER_MONTH = 730;
 
 function versionRank(version: string) {
@@ -68,10 +76,12 @@ function addUtcMonths(time: number, months: number) {
 
 function supportStatusFor(version: typeof canonicalEksVersions[number], latestVersion: string, now = new Date()): SupportStatus {
   const today = utcToday(now);
-  if (today > isoDayToTime(version.extendedSupportEnd)) {
+  // AWS bills extended support from the start of the end-of-standard-support
+  // day (UTC), and stops offering a version on its end-of-extended-support day.
+  if (today >= isoDayToTime(version.extendedSupportEnd)) {
     return 'eol';
   }
-  if (today > isoDayToTime(version.standardSupportEnd)) {
+  if (today >= isoDayToTime(version.standardSupportEnd)) {
     return 'extended';
   }
   if (version.version === latestVersion) {
@@ -155,6 +165,7 @@ export function calculateExtendedSupportFees(versionName: string, clusters: numb
   const unsupportedDays = Math.max(0, Math.ceil((end - unsupportedStart) / MS_PER_DAY));
   const billableHours = billableDays * 24;
   const totalFees = billableHours * EXTENDED_SUPPORT_HOURLY_RATE * clusters;
+  const premiumFees = billableHours * EXTENDED_SUPPORT_PREMIUM_HOURLY_RATE * clusters;
 
   return {
     version,
@@ -165,6 +176,7 @@ export function calculateExtendedSupportFees(versionName: string, clusters: numb
     billableClusterDays: billableDays * clusters,
     unsupportedDays,
     totalFees,
+    premiumFees,
     billableStart: billableDays ? new Date(billableStart).toISOString().slice(0, 10) : null,
     billableEnd: billableDays ? new Date(billableEnd).toISOString().slice(0, 10) : null,
     modelEnd: new Date(end).toISOString().slice(0, 10),
@@ -180,6 +192,7 @@ export function calculateFleetExtendedSupportFees(rows: { from: string; clusters
   return {
     details,
     totalFees: details.reduce((sum, detail) => sum + detail.exposure.totalFees, 0),
+    premiumFees: details.reduce((sum, detail) => sum + detail.exposure.premiumFees, 0),
     billableClusterDays: details.reduce((sum, detail) => sum + detail.exposure.billableClusterDays, 0),
     unsupportedClusterDays: details.reduce((sum, detail) => sum + (detail.exposure.unsupportedDays * detail.row.clusters), 0),
     billableClusters: details
@@ -204,17 +217,17 @@ export const ADDONS: Addon[] = [
     maxTestedVersion: PLANNING_DEFAULTS.latest,
     checkCommand: 'kubectl describe daemonset aws-node -n kube-system | grep Image',
     validationChecklist: [
-      'Check VPC CNI version ≥ v1.18.3 for EKS 1.31+',
+      'Confirm the installed VPC CNI version is published for the target: aws eks describe-addon-versions --addon-name vpc-cni',
       'Verify IPAMD pod health: kubectl get pods -n kube-system -l k8s-app=aws-node',
       'Confirm no IP exhaustion events in CloudWatch',
       'Test pod connectivity cross-node after upgrade',
     ],
     whyItMatters: 'VPC CNI manages pod networking and IP allocation. An incompatible version can cause pod scheduling failures or network partitions during rolling upgrades.',
     sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/managing-vpc-cni.html',
-    gates: [
-      { label: `Version compatible with EKS ${PLANNING_DEFAULTS.target}`, status: 'passed' },
-      { label: 'No pending IPAMD restarts', status: 'warning' },
-      { label: 'Warm pool sizing reviewed', status: 'passed' },
+    reviewNotes: [
+      'Confirm the add-on version is published for the target with describe-addon-versions',
+      'Check for pending IPAMD restarts',
+      'Review warm pool sizing',
     ],
   },
   {
@@ -226,17 +239,17 @@ export const ADDONS: Addon[] = [
     maxTestedVersion: PLANNING_DEFAULTS.latest,
     checkCommand: 'kubectl get deployment coredns -n kube-system -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
-      'Check CoreDNS version ≥ v1.11.3 for EKS 1.31+',
+      'Confirm the installed CoreDNS version is published for the target: aws eks describe-addon-versions --addon-name coredns',
       'Verify CoreDNS pods running: kubectl rollout status deploy/coredns -n kube-system',
       'Test DNS resolution: kubectl run -it --rm debug --image=busybox --restart=Never -- nslookup kubernetes',
       'Review CoreDNS ConfigMap for custom stub zones',
     ],
     whyItMatters: 'CoreDNS is the cluster DNS provider. Incompatible versions cause service discovery failures affecting all in-cluster communication.',
     sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/managing-coredns.html',
-    gates: [
-      { label: `Version meets EKS ${PLANNING_DEFAULTS.target} minimum`, status: 'passed' },
-      { label: 'Replica count ≥ 2 for HA', status: 'passed' },
-      { label: 'Custom ConfigMap reviewed', status: 'blocked' },
+    reviewNotes: [
+      'Confirm the add-on version is published for the target with describe-addon-versions',
+      'Keep at least 2 replicas for availability',
+      'Review any custom Corefile ConfigMap before the managed add-on update',
     ],
   },
   {
@@ -255,9 +268,9 @@ export const ADDONS: Addon[] = [
     ],
     whyItMatters: 'kube-proxy maintains network rules for Service routing. Version skew beyond one minor version from the control plane is unsupported.',
     sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/managing-kube-proxy.html',
-    gates: [
-      { label: 'Version skew within supported range', status: 'passed' },
-      { label: 'IPVS mode compatibility checked', status: 'passed' },
+    reviewNotes: [
+      'Keep version skew with the control plane inside the supported range',
+      'Check IPVS mode compatibility if you use it',
     ],
   },
   {
@@ -269,16 +282,16 @@ export const ADDONS: Addon[] = [
     maxTestedVersion: PLANNING_DEFAULTS.latest,
     checkCommand: 'kubectl get deployment ebs-csi-controller -n kube-system -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
-      'Check ebs-csi-driver version ≥ v1.35.0 for EKS 1.31+',
+      'Confirm the installed EBS CSI driver version is published for the target: aws eks describe-addon-versions --addon-name aws-ebs-csi-driver',
       'Verify IAM role for EBS CSI is attached',
       'Test PVC create/mount/unmount cycle',
       'Confirm snapshot controller if using VolumeSnapshots',
     ],
     whyItMatters: 'EBS CSI driver handles persistent volume lifecycle for EBS-backed workloads. Incompatible versions can cause volume attachment failures.',
     sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html',
-    gates: [
-      { label: 'EBS CSI version compatible', status: 'passed' },
-      { label: 'IRSA or EKS Pod Identity configured', status: 'warning' },
+    reviewNotes: [
+      'Confirm the driver version is published for the target',
+      'Confirm IRSA or EKS Pod Identity is configured for the controller',
     ],
   },
   {
@@ -290,17 +303,17 @@ export const ADDONS: Addon[] = [
     maxTestedVersion: '1.35',
     checkCommand: 'kubectl get deployment aws-load-balancer-controller -n kube-system -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
-      'Verify AWS LBC version ≥ v2.10.0',
+      'Confirm the installed controller release supports the target Kubernetes version (release notes)',
       'Check webhook certificate is valid',
       'Test Ingress object reconciliation',
       'Confirm target group binding CRDs are up to date',
     ],
     whyItMatters: 'AWS LBC provisions ALBs and NLBs for Ingress and Service resources. Mismatched webhook versions can block pod scheduling cluster-wide.',
     sourceUrl: 'https://kubernetes-sigs.github.io/aws-load-balancer-controller/',
-    gates: [
-      { label: 'CRD version matches controller', status: 'passed' },
-      { label: 'Webhook cert not expiring within 30d', status: 'passed' },
-      { label: `EKS ${PLANNING_DEFAULTS.target} tested and supported`, status: 'warning' },
+    reviewNotes: [
+      'Keep CRDs in step with the controller version',
+      'Check the webhook certificate is not close to expiry',
+      'Confirm the controller release notes list the target Kubernetes version',
     ],
   },
   {
@@ -320,10 +333,10 @@ export const ADDONS: Addon[] = [
     ],
     whyItMatters: 'Karpenter auto-provisions nodes for pending pods. Incompatible versions block node provisioning during surge events and can leave workloads unscheduled.',
     sourceUrl: 'https://karpenter.sh/',
-    gates: [
-      { label: 'v1 API CRDs installed', status: 'passed' },
-      { label: 'IRSA permissions complete', status: 'passed' },
-      { label: 'Drift feature flag reviewed', status: 'warning' },
+    reviewNotes: [
+      'Confirm v1 API CRDs are installed',
+      'Confirm controller IAM permissions are complete',
+      'Review drift and disruption settings before node replacement',
     ],
   },
   {
@@ -342,9 +355,9 @@ export const ADDONS: Addon[] = [
     ],
     whyItMatters: 'cert-manager manages TLS certificates for in-cluster services and ingress. Webhook failures block all pod scheduling that depends on admission webhooks.',
     sourceUrl: 'https://cert-manager.io/docs/releases/',
-    gates: [
-      { label: 'CRDs match controller version', status: 'passed' },
-      { label: 'Webhook endpoint reachable', status: 'passed' },
+    reviewNotes: [
+      'Keep CRDs in step with the controller version',
+      'Confirm the webhook endpoint is reachable after the control-plane upgrade',
     ],
   },
   {
@@ -364,11 +377,11 @@ export const ADDONS: Addon[] = [
     ],
     whyItMatters: 'ingress-nginx was retired by Kubernetes SIG Network in March 2026 and no longer receives releases or security fixes. Treat it as a migration item rather than something to re-validate on each EKS upgrade.',
     sourceUrl: 'https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/',
-    gates: [
-      { label: `EKS ${PLANNING_DEFAULTS.target} compatibility not yet tested`, status: 'blocked' },
-      { label: 'Upstream project retired (March 2026)', status: 'blocked' },
-      { label: 'ValidatingWebhookConfiguration reviewed', status: 'warning' },
+    reviewNotes: [
+      'Plan the migration to Gateway API or another maintained controller',
+      'Review the ValidatingWebhookConfiguration before the upgrade',
     ],
+    retired: 'upstream project retired in March 2026',
   },
   {
     id: 'argo-cd',
@@ -379,16 +392,16 @@ export const ADDONS: Addon[] = [
     maxTestedVersion: '1.35',
     checkCommand: 'kubectl get deployment argocd-server -n argocd -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
-      'Verify Argo CD version ≥ v2.12.0',
+      'Confirm the installed Argo CD release lists the target Kubernetes version as tested',
       'Check API server connectivity after control-plane upgrade',
       'Test application sync against staging cluster first',
       'Review AppProject RBAC for any deprecated API usage',
     ],
     whyItMatters: 'Argo CD manages GitOps application deployments. API server disruptions during upgrade can block sync operations and leave deployments in an unknown state.',
     sourceUrl: 'https://argo-cd.readthedocs.io/',
-    gates: [
-      { label: 'API server compatibility confirmed', status: 'passed' },
-      { label: 'Deprecated API resources in app repos', status: 'blocked' },
+    reviewNotes: [
+      'Confirm API server connectivity after the control-plane upgrade',
+      'Search application repositories for deprecated API versions',
     ],
   },
   {
@@ -400,16 +413,16 @@ export const ADDONS: Addon[] = [
     maxTestedVersion: '1.35',
     checkCommand: 'kubectl get deployment prometheus-operator -n monitoring -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
-      'Verify kube-prometheus-stack chart ≥ v65.0.0',
+      'Confirm the installed chart version supports the target Kubernetes version',
       'Check PrometheusRule and ServiceMonitor CRDs are current',
       'Validate scrape targets return data after upgrade',
       'Test alerting pipeline with a test alert',
     ],
     whyItMatters: 'kube-prometheus-stack provides cluster metrics, alerting, and dashboards. Broken scrape targets during upgrade create blind spots in operational visibility.',
     sourceUrl: 'https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack',
-    gates: [
-      { label: 'CRD version matches operator', status: 'passed' },
-      { label: 'Scrape targets healthy', status: 'passed' },
+    reviewNotes: [
+      'Keep CRDs in step with the operator version',
+      'Confirm scrape targets are healthy after the upgrade',
     ],
   },
 ];

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AlertTriangle, ExternalLink, RefreshCw, Menu } from 'lucide-react';
+import { ExternalLink, RefreshCw, Menu, ShieldCheck } from 'lucide-react';
 import { dataFreshness } from '../../../data/versions';
 import { getEksVersion } from '../../data/eks-data';
 import { PLANNING_DEFAULTS } from '../../../data/planning';
@@ -49,9 +49,9 @@ export function TopBar({ onMobileMenuToggle, controls }: TopBarProps) {
       <Divider />
 
       {/* Scanner mode badge */}
-      <div className="hidden md:flex items-center gap-1.5 text-[11px] text-danger">
-        <AlertTriangle size={11}/>
-        <span className="font-medium">Local scanner · no upload</span>
+      <div className="hidden md:flex items-center gap-1.5 text-[11px] text-chrome-muted" title="Fleet rows, manifests and scanner output stay in this browser. The page sends only an anonymous page-visit ping.">
+        <ShieldCheck size={11}/>
+        <span className="font-medium">Planning data stays in this browser</span>
       </div>
 
       {/* Spacer */}

@@ -37,9 +37,9 @@ export function planningDefaults(versions: EksVersion[] = eksVersions, now = new
   const today = isoToday(now);
   const ascending = [...versions].sort((a, b) => compareEksVersions(a.version, b.version));
   const latest = ascending.at(-1)?.version ?? '';
-  const supported = ascending.filter(version => version.extendedSupportEnd >= today);
-  const extended = supported.filter(version => version.standardSupportEnd < today);
-  const standard = supported.filter(version => version.standardSupportEnd >= today);
+  const supported = ascending.filter(version => version.extendedSupportEnd > today);
+  const extended = supported.filter(version => version.standardSupportEnd <= today);
+  const standard = supported.filter(version => version.standardSupportEnd > today);
   const baseline = extended[0]?.version ?? standard[0]?.version ?? latest;
 
   return {

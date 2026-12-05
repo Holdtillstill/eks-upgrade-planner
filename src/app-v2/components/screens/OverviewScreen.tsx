@@ -9,6 +9,7 @@ import { ADDONS, calculateFleetExtendedSupportFees, EKS_VERSIONS, formatDaysUnti
 import {
     ALL_EKS_VERSIONS as ALL_HOPS,
     DEFAULT_PLANNER_STATE,
+    isSampleFleet,
     PACKET_STEPS,
     PLANNER_STATE_STORAGE_KEY,
     readPlannerState,
@@ -22,7 +23,8 @@ import {
 } from '../../../lib/planner-state';
 import { DEFAULT_SCANNER_EVIDENCE, SCANNER_EVIDENCE_STORAGE_KEY, SCANNER_FINDINGS_STORAGE_KEY, readStoredScannerEvidence, scannerEvidenceIsStale, scannerEvidenceSummary, scannerSummary, type ScannerEvidence } from '../../../lib/scanner-state';
 import { DEFAULT_PACKET_STATE, maintenanceGateDetail, maintenanceGateStatus, PACKET_STATE_STORAGE_KEY, readPacketState, type PacketState } from '../../../lib/packet-state';
-import { ADDON_CHECKLIST_STORAGE_KEY, addonChecklistProgress, addonEvidenceIsStale, readAddonChecklistState, type AddonChecklistState } from '../../../lib/addon-state';
+import { ADDON_CHECKLIST_STORAGE_KEY, readAddonChecklistState, type AddonChecklistState } from '../../../lib/addon-state';
+import { addonFleetReadiness } from '../../../lib/addon-readiness';
 import { EXECUTION_STATE_STORAGE_KEY, NODE_MODEL_STORAGE_KEY } from '../../../lib/execution-state';
 import { fleetToCsv, fleetToJson, parseFleetImport, type FleetImportResult } from '../../../lib/fleet-tools';
 import { applyWorkspaceSnapshot, buildSampleWorkspaceSnapshot, parseWorkspaceSnapshot, workspaceSnapshotToJson } from '../../../lib/workspace-state';
@@ -129,30 +131,9 @@ export function OverviewScreen({ onNavigate }: {
     const scannerBlocked = scannerFindings.some(finding => finding.severity === 'error');
     const scannerTargetVersion = highestTargetVersion(fleet);
     const staleScannerEvidence = scannerEvidenceIsStale(scannerEvidence, scannerTargetVersion, dataFreshness.checkedAt);
-    const addonGateCounts = ADDONS.reduce((counts, addon) => {
-        if (addon.gates.some(gate => gate.status === 'blocked')) {
-            counts.blocked += 1;
-        }
-        else if (addon.gates.some(gate => gate.status === 'warning')) {
-            counts.warning += 1;
-        }
-        else {
-            counts.passed += 1;
-        }
-        const progress = addonChecklistProgress(addonChecklistState, addon.id, addon.validationChecklist.length);
-        counts.checked += progress.checkedCount;
-        counts.total += progress.total;
-        if (addonEvidenceIsStale(addonChecklistState, addon.id, scannerTargetVersion, dataFreshness.checkedAt)) {
-            counts.stale += 1;
-        }
-        return counts;
-    }, { passed: 0, warning: 0, blocked: 0, checked: 0, total: 0, stale: 0 });
-    const addonValidationComplete = addonGateCounts.total > 0 && addonGateCounts.checked >= addonGateCounts.total;
-    const addonGateStatus: GateStatus = addonGateCounts.blocked > 0
-        ? 'blocked'
-        : addonGateCounts.warning > 0 || addonGateCounts.stale > 0 || !addonValidationComplete ? 'warning'
-            : 'passed';
-    const addonGateDetail = `${addonGateCounts.passed} passed / ${addonGateCounts.warning} warning / ${addonGateCounts.blocked} blocked · validation ${addonGateCounts.checked}/${addonGateCounts.total}${addonGateCounts.stale > 0 ? ` · ${addonGateCounts.stale} stale` : ''}`;
+    const addonFleet = addonFleetReadiness(ADDONS, addonChecklistState, scannerTargetVersion);
+    const addonGateStatus: GateStatus = addonFleet.status;
+    const addonGateDetail = addonFleet.detail;
     const scannerGateStatus: GateStatus = staleScannerEvidence || scannerEvidence.status === 'not_scanned' || scannerEvidence.status === 'empty_input' || scannerEvidence.status === 'scan_error'
         ? 'queued'
         : scannerOpen === 0 ? 'passed' : scannerBlocked ? 'blocked' : 'warning';
@@ -163,7 +144,7 @@ export function OverviewScreen({ onNavigate }: {
     const billableClusterDaysText = feeExposure.billableClusterDays.toLocaleString();
     const unsupportedClusterDaysText = feeExposure.unsupportedClusterDays.toLocaleString();
     const lifecycleExposureText = feeExposure.unsupportedClusterDays > 0
-        ? `${billableClusterDaysText} billable · ${unsupportedClusterDaysText} after EOL`
+        ? `${billableClusterDaysText} billable · ${unsupportedClusterDaysText} past forced upgrade`
         : `${billableClusterDaysText} billable cluster-days`;
     const fleetDeadline = nearestEksDeadline(fleet.map(row => row.from));
     const deadlineValue = fleetDeadline ? formatDaysUntilIsoDate(fleetDeadline.date) : 'Unavailable';
@@ -365,7 +346,7 @@ export function OverviewScreen({ onNavigate }: {
             {
                 label: 'Billable ext. fees',
                 value: fmtFees,
-                sub: feeExposure.unsupportedClusterDays > 0 ? `${delay} month${delay !== 1 ? 's' : ''} · ${unsupportedClusterDaysText} cluster-days after EOL` : `over ${delay}-month delay window`,
+                sub: feeExposure.unsupportedClusterDays > 0 ? `${delay} month${delay !== 1 ? 's' : ''} · ${unsupportedClusterDaysText} cluster-days past forced upgrade` : `over ${delay}-month delay window`,
                 tone: 'text-danger',
                 action: () => onNavigate('cost'),
                 actionLabel: 'Open Cost',
@@ -453,7 +434,10 @@ export function OverviewScreen({ onNavigate }: {
           {/* Fleet scope table */}
           <div className="rounded-xl overflow-hidden card-shadow">
             <div className="flex items-center justify-between gap-3 px-5 py-3 border-b flex-wrap">
-              <p className="text-[12px] font-semibold">Fleet scope</p>
+              <div>
+                <p className="text-[12px] font-semibold">Fleet scope</p>
+                {isSampleFleet(fleet) && (<p className="mt-0.5 text-[11px] text-warning">Example fleet. Edit these rows or use Import to model your own clusters.</p>)}
+              </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <CopyButton text={fleetToCsv(fleet)} label="Copy CSV" size="sm"/>
                 <CopyButton text={fleetToJson(fleet)} label="Copy JSON" size="sm"/>

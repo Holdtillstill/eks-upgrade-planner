@@ -144,7 +144,12 @@ export function updateExecutionStep(
     || currentStep.owner !== nextStep.owner
     || currentStep.notes !== nextStep.notes
   );
-  const historyEntry: ExecutionHistoryEntry | null = currentStep && nextStep && changed
+  // Typing in the owner or notes field calls this once per keystroke. Those edits
+  // fold into the latest entry for the step so history keeps real status changes.
+  const lastEntry = state.history.at(-1);
+  const statusChanged = Boolean(currentStep && nextStep && currentStep.status !== nextStep.status);
+  const foldIntoLast = Boolean(changed && !statusChanged && lastEntry && lastEntry.stepId === stepId);
+  const historyEntry: ExecutionHistoryEntry | null = currentStep && nextStep && changed && !foldIntoLast
     ? {
       id: `${stepId}-${now.getTime()}`,
       stepId,
@@ -162,7 +167,11 @@ export function updateExecutionStep(
     steps: state.steps.map(step => step.id === stepId
       ? { ...step, ...patch, updatedAt }
       : step),
-    history: historyEntry ? [...state.history, historyEntry] : state.history,
+    history: historyEntry
+      ? [...state.history, historyEntry]
+      : foldIntoLast && lastEntry && nextStep
+        ? [...state.history.slice(0, -1), { ...lastEntry, at: updatedAt, owner: nextStep.owner, notes: nextStep.notes }]
+        : state.history,
   });
 }
 

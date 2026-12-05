@@ -77,7 +77,8 @@ metadata:
 
     expect(scannerEvidenceIsStale(evidence, '1.35', '2026-06-04', 11)).toBe(false);
     expect(scannerEvidenceIsStale(evidence, '1.36', '2026-06-04', 11)).toBe(true);
-    expect(scannerEvidenceIsStale(evidence, '1.35', '2026-06-14', 11)).toBe(true);
+    // A newer data snapshot alone does not invalidate a scan.
+    expect(scannerEvidenceIsStale(evidence, '1.35', '2026-06-14', 11)).toBe(false);
     expect(scannerEvidenceIsStale(evidence, '1.35', '2026-06-04', 12)).toBe(true);
     expect(scannerEvidenceIsStale(buildScannerEvidence('', new Date('2026-06-14T12:00:00Z')), '1.35', '2026-06-04', 11)).toBe(false);
   });

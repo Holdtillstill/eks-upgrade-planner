@@ -7,7 +7,7 @@ import { PLANNING_DEFAULTS } from '../../../data/planning';
 import { StatusPill } from '../ui/StatusPill';
 import { CopyButton } from '../ui/CopyButton';
 import { dataFreshness } from '../../../data/versions';
-import { deprecations } from '../../../data/deprecations';
+import { routeDeprecationRules } from '../../../data/deprecations';
 
 const STATUS_LABEL: Record<SupportStatus, string> = {
     latest: 'Latest', standard: 'Standard', extended: 'Extended', eol: 'End of life', upcoming: 'Upcoming',
@@ -21,12 +21,12 @@ const dataCheckedDate = new Intl.DateTimeFormat('en-US', {
 function versionMinor(version: string) {
     return Number(version.split('.').at(-1) ?? 0);
 }
-function targetDeprecationRules(targetVersion: string) {
-    const targetMinor = versionMinor(targetVersion);
-    return deprecations.filter(rule => versionMinor(rule.removedIn) <= targetMinor);
-}
-function deprecatedApiTable(targetVersion: string) {
-    const rows = targetDeprecationRules(targetVersion).map(rule => `| ${rule.apiVersion} | ${rule.kind} | k8s ${rule.removedIn} | ${rule.replacement} |`);
+function deprecatedApiTable(fromVersion: string, targetVersion: string) {
+    const rules = routeDeprecationRules(fromVersion, targetVersion);
+    if (rules.length === 0) {
+        return `No API versions in the tracked rule set are removed between EKS ${fromVersion} and EKS ${targetVersion}. Behavior changes still apply on each hop: read the AWS version notes for every minor on the route, and run EKS upgrade insights (\`aws eks list-insights --cluster-name <CLUSTER_NAME>\`) against each cluster.`;
+    }
+    const rows = rules.map(rule => `| ${rule.apiVersion} | ${rule.kind} | k8s ${rule.removedIn} | ${rule.replacement} |`);
     return ['| API | Kind | Removed | Replacement |', '|-----|------|---------|-------------|', ...rows].join('\n');
 }
 function addonValidationMatrix(targetVersion: string) {
@@ -44,16 +44,12 @@ function compareVersions(a: string, b: string) {
     return aMajor === bMajor ? aMinor - bMinor : aMajor - bMajor;
 }
 function suggestedTargetFor(version: string) {
-    // Suggest at least two minors ahead, and never stop on a version that is
-    // already out of standard support (that would just trade one bill for another).
+    // Suggest the newest release, matching the planner default. Each extra hop is
+    // cheap next to landing on a version whose standard support ends within months.
     const sorted = [...EKS_VERSIONS].sort((a, b) => compareVersions(a.version, b.version));
-    const currentIndex = sorted.findIndex(v => v.version === version);
-    if (currentIndex < 0)
+    if (!sorted.some(v => v.version === version))
         return PLANNING_DEFAULTS.target;
-    const candidate = sorted
-        .slice(Math.min(sorted.length - 1, currentIndex + 2))
-        .find(v => v.status === 'standard' || v.status === 'latest');
-    return candidate?.version ?? sorted.at(-1)?.version ?? version;
+    return sorted.at(-1)?.version ?? version;
 }
 function hopSequence(from: string, to: string) {
     const sorted = [...EKS_VERSIONS].map(v => v.version).sort(compareVersions);
@@ -104,13 +100,26 @@ function generatedGuide(version: string, vd?: typeof EKS_VERSIONS[0]) {
                 title: 'Suggested upgrade route',
                 body: `Suggested target: **EKS ${target}**\n\n\`\`\`\n${hopText}\n\`\`\`\n\nEKS minor upgrades should be planned one minor at a time. Validate workloads, add-ons, and node groups after each hop before moving to the next.`,
             },
+            ...(hops.length > 1 ? [{
+                title: 'Read before each hop',
+                body: `Most upgrade breakage between supported versions comes from behavior changes, not removed APIs. AWS documents them per version. Read the notes for every version you land on:\n\n${hops.slice(1).map(hop => {
+                    const hopData = EKS_VERSIONS.find(v => v.version === hop);
+                    return hopData?.notesUrl ? `- [EKS ${hop} version notes](${hopData.notesUrl})` : `- EKS ${hop}: see the [AWS version lifecycle page](${dataFreshness.sourceUrl})`;
+                }).join('\n')}`,
+            }] : []),
             {
-                title: 'Preflight checks',
-                body: `Before upgrading from EKS ${version}, collect these checks:\n\n- Deprecated Kubernetes API scan for all manifests\n- Managed add-on compatibility for the target minor version\n- Node group AMI and launch template readiness\n- PodDisruptionBudget coverage for production Deployments\n- Maintenance window and rollback owner approval`,
+                title: 'Rollback and upgrade policy',
+                body: `- An in-place control plane upgrade can be rolled back to the previous minor version within 7 days of the upgrade completing. Plan validation to finish inside that window.\n- Rolling back to a version in extended support requires the cluster upgrade policy to be \`EXTENDED\` first.\n- Clusters that AWS upgraded automatically at the end of extended support cannot be rolled back.\n- A cluster with upgrade policy \`STANDARD\` never enters extended support. AWS upgrades it automatically when standard support ends, so it pays no extended fee but takes an unscheduled upgrade.\n\nSources: [Roll back a cluster](https://docs.aws.amazon.com/eks/latest/userguide/rollback-cluster.html) · [Cluster upgrade policy](https://docs.aws.amazon.com/eks/latest/userguide/view-upgrade-policy.html)`,
             },
             {
-                title: 'Target-specific API removals',
-                body: `APIs removed by the suggested target EKS ${target}:\n\n${deprecatedApiTable(target)}`,
+                title: 'Preflight checks',
+                body: `Before upgrading from EKS ${version}, collect these checks:\n\n- Deprecated Kubernetes API scan for all manifests, plus EKS upgrade insights for each cluster\n- Managed add-on compatibility for the target minor version\n- Node group AMI and launch template readiness\n- PodDisruptionBudget coverage for production Deployments\n- Maintenance window and rollback owner approval`,
+            },
+            {
+                title: 'API removals on this route',
+                body: deprecatedApiTable(version, target).startsWith('|')
+                    ? `APIs removed after EKS ${version}, up to and including EKS ${target}:\n\n${deprecatedApiTable(version, target)}`
+                    : deprecatedApiTable(version, target),
             },
             {
                 title: 'Add-on validation matrix',
@@ -118,7 +127,7 @@ function generatedGuide(version: string, vd?: typeof EKS_VERSIONS[0]) {
             },
             {
                 title: 'Validation commands',
-                body: `\`\`\`bash\nkubectl version --short\nkubectl get nodes -o wide\nkubectl get pods -A --field-selector=status.phase!=Running\nkubectl get pdb -A\naws eks list-addons --cluster-name <CLUSTER_NAME>\n\`\`\``,
+                body: `\`\`\`bash\nkubectl version\nkubectl get nodes -o wide\nkubectl get pods -A --field-selector=status.phase!=Running\nkubectl get pdb -A\naws eks list-addons --cluster-name <CLUSTER_NAME>\naws eks list-insights --cluster-name <CLUSTER_NAME>\naws eks describe-cluster --name <CLUSTER_NAME> --query cluster.upgradePolicy\n\`\`\``,
             },
             {
                 title: 'Source citations',

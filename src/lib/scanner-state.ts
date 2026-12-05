@@ -98,9 +98,60 @@ function scannerContext(context: ScannerEvidenceContext = {}) {
   };
 }
 
-function yamlScalar(line: string, key: string) {
-  const match = new RegExp(`^\\s*${key}:\\s*['"]?([^'"#]+)`).exec(line);
-  return match?.[1]?.trim();
+interface ManifestKey {
+  value: string;
+  /** Column where the key starts, after any YAML list marker. Sibling keys of one object share it. */
+  column: number;
+}
+
+/**
+ * Read `key: value` from one line of YAML or pretty-printed JSON. Handles list
+ * items (`- apiVersion: v1`), quoted JSON keys and trailing commas.
+ */
+function manifestKey(line: string, key: string): ManifestKey | null {
+  const match = new RegExp(`^(\\s*(?:-\\s+)*)["']?${key}["']?\\s*:\\s*["']?([^'"#,\\s{}]+)`).exec(line);
+  if (!match) return null;
+  return { value: match[2].trim(), column: match[1].length };
+}
+
+function inlineValue(line: string, key: string) {
+  return new RegExp(`["']?\\b${key}["']?\\s*:\\s*["']?([^'"#,\\s{}]+)`).exec(line)?.[1]?.trim() ?? '';
+}
+
+const KIND_SEARCH_WINDOW = 40;
+
+function isDocumentBreak(line: string) {
+  return /^\s*---\s*$/.test(line);
+}
+
+/**
+ * Find the `kind` that belongs to the object whose `apiVersion` is on
+ * `lines[index]`. Sibling keys share a column, so nested references such as
+ * `scaleTargetRef` are not mistaken for the resource itself. `kind` may come
+ * before or after `apiVersion`, as in `kubectl get -o yaml` and JSON output.
+ */
+function kindForApiVersion(lines: string[], index: number, column: number) {
+  const sameLine = inlineValue(lines[index].replace(/["']?apiVersion["']?\s*:\s*["']?[^'"#,\s{}]+/, ''), 'kind');
+  if (sameLine) return sameLine;
+
+  for (let i = index + 1; i < Math.min(lines.length, index + 1 + KIND_SEARCH_WINDOW); i += 1) {
+    if (isDocumentBreak(lines[i])) break;
+    const sibling = manifestKey(lines[i], 'apiVersion');
+    if (sibling && sibling.column <= column) break;
+    if (/^\s*-\s/.test(lines[i]) && lines[i].search(/\S/) < column) break;
+    const kind = manifestKey(lines[i], 'kind');
+    if (kind && kind.column === column) return kind.value;
+  }
+  for (let i = index - 1; i >= Math.max(0, index - KIND_SEARCH_WINDOW); i -= 1) {
+    if (isDocumentBreak(lines[i])) break;
+    const sibling = manifestKey(lines[i], 'apiVersion');
+    if (sibling && sibling.column <= column) break;
+    const kind = manifestKey(lines[i], 'kind');
+    if (kind && kind.column === column) return kind.value;
+    // Reaching the list marker of this item means earlier lines belong to another object.
+    if (/^\s*-\s/.test(lines[i]) && lines[i].search(/\S/) < column) break;
+  }
+  return '';
 }
 
 export function scanManifest(manifest: string): ScannerFinding[] {
@@ -108,28 +159,30 @@ export function scanManifest(manifest: string): ScannerFinding[] {
   const findings: ScannerFinding[] = [];
 
   lines.forEach((line, index) => {
-    const apiVersion = yamlScalar(line, 'apiVersion');
+    const apiVersion = manifestKey(line, 'apiVersion') ?? (() => {
+      const value = inlineValue(line, 'apiVersion');
+      return value ? { value, column: line.search(/\S/) } : null;
+    })();
     if (!apiVersion) return;
 
-    let kind = '';
-    for (let i = index + 1; i < Math.min(lines.length, index + 12); i += 1) {
-      if (/^\s*---\s*$/.test(lines[i]) || yamlScalar(lines[i], 'apiVersion')) break;
-      kind = yamlScalar(lines[i], 'kind') ?? kind;
-      if (kind) break;
-    }
-
-    const rule = DEPRECATED_API_RULES.find(item => item.apiVersion === apiVersion && item.kind === kind);
+    const kind = kindForApiVersion(lines, index, apiVersion.column);
+    const rule = DEPRECATED_API_RULES.find(item => item.apiVersion === apiVersion.value && item.kind === kind);
     if (!rule) return;
 
     findings.push({
       ...rule,
       id: `${rule.apiVersion}-${rule.kind}-${index + 1}`,
       lineNumber: index + 1,
-      excerpt: [line.trim(), kind ? `kind: ${kind}` : 'kind: unknown'].join('\n'),
+      excerpt: [`apiVersion: ${apiVersion.value}`, `kind: ${kind}`].join('\n'),
     });
   });
 
   return findings;
+}
+
+/** True when the text holds at least one Kubernetes object the scanner could read. */
+export function manifestHasResources(manifest: string) {
+  return manifest.split(/\r?\n/).some(line => Boolean(manifestKey(line, 'apiVersion') || inlineValue(line, 'apiVersion')));
 }
 
 function stringFromRecord(record: Record<string, unknown>, keys: string[]) {
@@ -277,6 +330,14 @@ function findingsFromExternalText(raw: string, sourceLabel: string) {
   return findings;
 }
 
+/**
+ * A text import with zero findings only counts as a clean scan when it reads
+ * like a scanner saying so. Arbitrary text must never clear the gate.
+ */
+function looksLikeCleanScannerReport(raw: string) {
+  return /no (?:resources|deprecated|removed)[^\n]*(?:found|detected)|there were no resources found|0 (?:deprecated|removed) apis?/i.test(raw);
+}
+
 export function manifestLineCount(manifest: string) {
   return manifest.trim().length === 0 ? 0 : manifest.split(/\r?\n/).length;
 }
@@ -305,6 +366,20 @@ export function buildScannerEvidence(manifest: string, now = new Date(), context
       inputSource: 'manifest',
       sourceLabel: 'Pasted manifest',
       findings: [],
+    };
+  }
+
+  if (!manifestHasResources(manifest)) {
+    return {
+      status: 'scan_error',
+      scannedAt: now.toISOString(),
+      manifestLineCount: lineCount,
+      manifestHash: hash,
+      ...evidenceContext,
+      inputSource: 'manifest',
+      sourceLabel: 'Pasted manifest',
+      findings: [],
+      errorMessage: 'No Kubernetes resources found. Paste YAML or JSON manifests that include apiVersion and kind.',
     };
   }
 
@@ -386,11 +461,17 @@ export function buildExternalScannerEvidence(raw: string, now = new Date(), cont
     const sourceType = 'text';
     const sourceLabel = sourceLabelFor(sourceType);
     const findings = findingsFromExternalText(input, sourceLabel);
+    const recognizedCleanReport = findings.length === 0 && looksLikeCleanScannerReport(input);
     return {
       sourceType,
-      warnings: findings.length === 0 ? ['No deprecated API rows were detected in the imported scanner text.'] : [],
+      warnings: findings.length > 0
+        ? []
+        : recognizedCleanReport
+          ? ['Scanner text reports no deprecated APIs.']
+          : ['This text was not recognized as kubent or Pluto output, so no evidence was recorded. Paste the scanner JSON output instead.'],
       evidence: {
-        status: findings.length > 0 ? 'findings' : 'clean',
+        status: findings.length > 0 ? 'findings' : recognizedCleanReport ? 'clean' : 'scan_error',
+        errorMessage: findings.length > 0 || recognizedCleanReport ? undefined : 'Unrecognized scanner text',
         scannedAt: now.toISOString(),
         manifestLineCount: manifestLineCount(input),
         manifestHash: manifestHash(input),
@@ -494,7 +575,10 @@ function canReuseEvidence(evidence: ScannerEvidence) {
 
 export function scannerEvidenceIsStale(evidence: ScannerEvidence, targetVersion: string, rulesCheckedAt: string, ruleCount = DEPRECATED_API_RULES.length) {
   if (!canReuseEvidence(evidence)) return false;
-  return evidence.targetVersion !== targetVersion || evidence.rulesCheckedAt !== rulesCheckedAt || evidence.ruleCount !== ruleCount;
+  // The data snapshot date is recorded for the audit trail only. It moves on every
+  // platform-version bump, which says nothing about whether this scan is still valid.
+  void rulesCheckedAt;
+  return evidence.targetVersion !== targetVersion || evidence.ruleCount !== ruleCount;
 }
 
 export function scannerSummary(findings: ScannerFinding[] | ScannerEvidence) {

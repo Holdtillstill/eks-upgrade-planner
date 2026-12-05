@@ -3,8 +3,8 @@ import { ExternalLink, Terminal } from 'lucide-react';
 import { ADDONS, type Addon } from '../../data/eks-data';
 import { StatusPill } from '../ui/StatusPill';
 import { CopyButton } from '../ui/CopyButton';
-import { GateRow } from '../ui/RiskGate';
-import { addonChecklistProgress, addonEvidenceIsStale, addonEvidenceMeta, readAddonChecklistState, updateAddonChecklistEntry, writeAddonChecklistState, type AddonChecklistState } from '../../../lib/addon-state';
+import { addonChecklistProgress, addonEvidenceIsStale, addonEvidenceMeta, readAddonChecklistState, setAddonNotUsed, updateAddonChecklistEntry, writeAddonChecklistState, type AddonChecklistState } from '../../../lib/addon-state';
+import { addonReadiness, type AddonReadiness } from '../../../lib/addon-readiness';
 import { highestTargetVersion, readPlannerState } from '../../../lib/planner-state';
 import { dataFreshness } from '../../../data/versions';
 
@@ -53,40 +53,6 @@ function CommandBlock({ cmd, label }: {
       </div>
     </div>);
 }
-function versionMinor(version: string) {
-    return Number(version.split('.').at(-1) ?? 0);
-}
-function addonTargetVerdict(addon: Addon, targetVersion: string): { variant: 'passed' | 'warning' | 'blocked'; label: string; detail: string } {
-    const target = versionMinor(targetVersion);
-    const min = versionMinor(addon.minEksVersion);
-    const max = versionMinor(addon.maxTestedVersion);
-    if (target < min) {
-        return {
-            variant: 'blocked',
-            label: 'Below supported range',
-            detail: `Target EKS ${targetVersion} is below the modeled minimum EKS ${addon.minEksVersion}.`,
-        };
-    }
-    if (target > max) {
-        return {
-            variant: 'blocked',
-            label: 'Above tested range',
-            detail: `Target EKS ${targetVersion} is above this add-on's max tested EKS ${addon.maxTestedVersion}. Treat as a compatibility blocker until verified.`,
-        };
-    }
-    if (target === max) {
-        return {
-            variant: 'warning',
-            label: 'At max tested version',
-            detail: `Target EKS ${targetVersion} is at the edge of the modeled tested range. Capture explicit rollout evidence.`,
-        };
-    }
-    return {
-        variant: 'passed',
-        label: 'Inside tested range',
-        detail: `Target EKS ${targetVersion} is within the modeled support band ${addon.minEksVersion}-${addon.maxTestedVersion}.`,
-    };
-}
 const EKS_ADDON_NAMES: Record<string, string> = {
     'vpc-cni': 'vpc-cni',
     coredns: 'coredns',
@@ -125,21 +91,18 @@ function addonEvidenceCommands(addon: Addon, targetVersion: string) {
     }
     return commands;
 }
-function AddonDetail({ addon, checked, onToggle, targetVersion, evidenceMeta, evidenceStale }: {
+function AddonDetail({ addon, checked, onToggle, targetVersion, evidenceMeta, evidenceStale, readiness, onNotUsedChange }: {
     addon: Addon;
     checked: Set<number>;
     onToggle: (index: number) => void;
     targetVersion: string;
     evidenceMeta: string;
     evidenceStale: boolean;
+    readiness: AddonReadiness;
+    onNotUsedChange: (notUsed: boolean) => void;
 }) {
-    const overall = addon.gates.every(g => g.status === 'passed') ? 'passed'
-        : addon.gates.some(g => g.status === 'blocked') ? 'blocked' : 'warning';
-    const compatibilityPassed = addon.gates.filter(gate => gate.status === 'passed').length;
-    const compatibilityWarnings = addon.gates.filter(gate => gate.status === 'warning').length;
-    const compatibilityBlocked = addon.gates.filter(gate => gate.status === 'blocked').length;
     const checklistText = addon.validationChecklist.map((item, i) => `[${checked.has(i) ? 'x' : ' '}] ${item}`).join('\n');
-    const verdict = addonTargetVerdict(addon, targetVersion);
+    const verdict = readiness.verdict;
     const evidenceCommands = addonEvidenceCommands(addon, targetVersion);
     const validationComplete = checked.size >= addon.validationChecklist.length;
     const evidenceVariant = evidenceStale ? 'warning' : validationComplete ? 'passed' : checked.size > 0 ? 'info' : 'queued';
@@ -163,7 +126,7 @@ function AddonDetail({ addon, checked, onToggle, targetVersion, evidenceMeta, ev
               <p className="text-[11px] text-muted-foreground">{addon.publisher}</p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
-              <StatusPill variant={overall} size="sm"/>
+              <StatusPill variant={readiness.status} label={readiness.label} size="sm"/>
               <a href={addon.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:opacity-70 transition-opacity">
                 <ExternalLink size={11}/>Docs
               </a>
@@ -172,8 +135,8 @@ function AddonDetail({ addon, checked, onToggle, targetVersion, evidenceMeta, ev
           <p className="text-[12px] leading-relaxed mb-4 text-muted-foreground">{addon.whyItMatters}</p>
           <div className="grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-3">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Compatibility</p>
-              <p className="mt-1 text-[12px] font-semibold">{compatibilityPassed} passed / {compatibilityWarnings} warning / {compatibilityBlocked} blocked</p>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Modeled range</p>
+              <p className="mt-1 text-[12px] font-semibold">{verdict.label}</p>
             </div>
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Evidence</p>
@@ -181,8 +144,12 @@ function AddonDetail({ addon, checked, onToggle, targetVersion, evidenceMeta, ev
               <p className="mt-0.5 text-[10px] text-muted-foreground">{evidenceMeta || `Target EKS ${targetVersion} · data ${dataFreshness.checkedAt}`}</p>
             </div>
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Overall</p>
-              <p className="mt-1 text-[12px] font-semibold capitalize">{overall}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Your status</p>
+              <p className="mt-1 text-[12px] font-semibold">{readiness.label}</p>
+              <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <input type="checkbox" checked={readiness.notUsed} onChange={event => onNotUsedChange(event.target.checked)} className="h-3.5 w-3.5 accent-[var(--primary)]"/>
+                We do not run this add-on
+              </label>
             </div>
           </div>
           <div className="flex items-center gap-5 pt-4 text-[11px] font-mono text-muted-foreground">
@@ -220,10 +187,14 @@ function AddonDetail({ addon, checked, onToggle, targetVersion, evidenceMeta, ev
 
       <div className="rounded-xl overflow-hidden card-shadow">
         <div className="px-5 py-3 border-b text-[12px] font-semibold">
-          Readiness gates
+          Also review
         </div>
-        <div className="px-5 py-1">
-          {addon.gates.map((g, i) => <GateRow key={i} label={g.label} status={g.status}/>)}
+        <div className="px-5 py-3">
+          {addon.retired && (<p className="mb-2 text-[12px] font-semibold text-warning">Note: {addon.retired}.</p>)}
+          <ul className="list-disc space-y-1 pl-5 text-[12px] text-muted-foreground">
+            {addon.reviewNotes.map(note => <li key={note}>{note}</li>)}
+          </ul>
+          <p className="mt-2 text-[11px] text-muted-foreground">Reminders only. This page cannot see your cluster, so status comes from the validation checklist you tick below.</p>
         </div>
       </div>
 
@@ -270,21 +241,14 @@ function AddonDetail({ addon, checked, onToggle, targetVersion, evidenceMeta, ev
 }
 const STATUS_DOT_CLASS = {
     passed: 'bg-success',
-    blocked: 'bg-danger',
     warning: 'bg-warning',
+    queued: 'bg-border-solid',
 } as const;
 const STATUS_LABEL = {
-    passed: 'Passed',
-    blocked: 'Blocked',
-    warning: 'Warning',
+    passed: 'Validated',
+    warning: 'In progress or stale',
+    queued: 'Not checked',
 } as const;
-function addonStatus(a: Addon) {
-    if (a.gates.every(g => g.status === 'passed'))
-        return 'passed';
-    if (a.gates.some(g => g.status === 'blocked'))
-        return 'blocked';
-    return 'warning';
-}
 export function AddonsScreen() {
     const [selId, setSelId] = useState(() => selectedAddonIdFromPath() ?? ADDONS[0].id);
     const [checklistState, setChecklistState] = useState<AddonChecklistState>(readAddonChecklistState);
@@ -302,7 +266,7 @@ export function AddonsScreen() {
     }, []);
     const addon = ADDONS.find(a => a.id === selId)!;
     const selectedProgress = addonChecklistProgress(checklistState, addon.id, addon.validationChecklist.length);
-    const selectedEvidenceStale = addonEvidenceIsStale(checklistState, addon.id, targetVersion, dataFreshness.checkedAt);
+    const selectedEvidenceStale = addonEvidenceIsStale(checklistState, addon.id, targetVersion);
     const selectedEvidenceMeta = addonEvidenceMeta(checklistState, addon.id);
     const toggleChecklist = (addonId: string, index: number) => {
         setChecklistState(current => {
@@ -328,22 +292,23 @@ export function AddonsScreen() {
         <div className="px-4 py-3 border-b bg-muted">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Add-ons</p>
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
-            {(['passed', 'warning', 'blocked'] as const).map(status => (<span key={status} className="flex items-center gap-1">
+            {(['passed', 'warning', 'queued'] as const).map(status => (<span key={status} className="flex items-center gap-1">
               <span className={`h-2 w-2 rounded-full ${STATUS_DOT_CLASS[status]}`}/>{STATUS_LABEL[status]}
             </span>))}
           </div>
         </div>
         {ADDONS.map(a => {
-            const status = addonStatus(a);
+            const rowReadiness = addonReadiness(a, checklistState, targetVersion);
+            const status = rowReadiness.status;
             const progress = addonChecklistProgress(checklistState, a.id, a.validationChecklist.length);
-            const staleEvidence = addonEvidenceIsStale(checklistState, a.id, targetVersion, dataFreshness.checkedAt);
+            const staleEvidence = addonEvidenceIsStale(checklistState, a.id, targetVersion);
             const isSel = a.id === selId;
             return (<button key={a.id} onClick={() => selectAddon(a.id)} className={`w-full text-left px-4 py-3 border-b transition-colors ${isSel ? 'bg-eks-teal-bg' : 'hover:bg-muted/50'}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className={`text-[11px] font-semibold truncate ${isSel ? 'text-primary' : 'text-foreground'}`}>{a.name}</p>
-                  <p className="text-[10px] mt-0.5 truncate text-muted-foreground">Compatibility: {STATUS_LABEL[status]}</p>
-                  <p className={`text-[10px] mt-0.5 truncate ${staleEvidence ? 'text-warning' : 'text-muted-foreground'}`}>Evidence: {staleEvidence ? 'stale' : `${progress.checkedCount}/${progress.total} captured`}</p>
+                  <p className="text-[10px] mt-0.5 truncate text-muted-foreground">Range: {rowReadiness.verdict.label}</p>
+                  <p className={`text-[10px] mt-0.5 truncate ${staleEvidence ? 'text-warning' : 'text-muted-foreground'}`}>Evidence: {rowReadiness.notUsed ? 'not in use' : staleEvidence ? 'stale' : `${progress.checkedCount}/${progress.total} captured`}</p>
                 </div>
                 <span className={`w-2 h-2 rounded-full shrink-0 mt-1 ${STATUS_DOT_CLASS[status]}`}/>
               </div>
@@ -351,7 +316,7 @@ export function AddonsScreen() {
         })}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <AddonDetail addon={addon} checked={selectedProgress.checked} targetVersion={targetVersion} evidenceMeta={selectedEvidenceMeta} evidenceStale={selectedEvidenceStale} onToggle={(index) => toggleChecklist(addon.id, index)}/>
+        <AddonDetail addon={addon} checked={selectedProgress.checked} targetVersion={targetVersion} evidenceMeta={selectedEvidenceMeta} evidenceStale={selectedEvidenceStale} onToggle={(index) => toggleChecklist(addon.id, index)} readiness={addonReadiness(addon, checklistState, targetVersion)} onNotUsedChange={(notUsed) => setChecklistState(current => setAddonNotUsed(current, addon.id, notUsed))}/>
       </div>
     </div>);
 }

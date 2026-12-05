@@ -28,11 +28,20 @@ export interface PacketState {
 
 export const PACKET_STATE_STORAGE_KEY = 'eks-upgrade-planner:packet-state';
 
+function defaultTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  }
+  catch {
+    return 'UTC';
+  }
+}
+
 export const DEFAULT_PACKET_STATE: PacketState = {
   maintenance: {
     start: '',
     end: '',
-    timezone: 'America/Phoenix',
+    timezone: defaultTimezone(),
     impactedServices: '',
     commsChannel: '',
     changeOwner: '',

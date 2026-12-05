@@ -3,10 +3,11 @@ import { CheckCircle2, XCircle, AlertTriangle, ExternalLink, Shield, Circle, Pri
 import { CopyButton } from '../ui/CopyButton';
 import { DownloadButton } from '../ui/DownloadButton';
 import { StatusPill } from '../ui/StatusPill';
-import { ADDONS, calculateFleetExtendedSupportFees, EKS_VERSIONS, EXTENDED_SUPPORT_HOURLY_RATE, type Addon, type EksVersion, type SupportStatus } from '../../data/eks-data';
+import { ADDONS, calculateFleetExtendedSupportFees, EKS_VERSIONS, EXTENDED_SUPPORT_HOURLY_RATE, type EksVersion, type SupportStatus } from '../../data/eks-data';
 import { readStoredScannerEvidence, scannerEvidenceIsStale, scannerEvidenceMeta, scannerEvidenceSummary, scannerSummary, type ScannerEvidence } from '../../../lib/scanner-state';
 import { highestTargetVersion, readPlannerState, totalClusters, type CostScenarioId, type PlannerFleetRow } from '../../../lib/planner-state';
-import { addonChecklistProgress, addonEvidenceIsStale, addonEvidenceMeta, readAddonChecklistState, type AddonChecklistState } from '../../../lib/addon-state';
+import { readAddonChecklistState, type AddonChecklistState } from '../../../lib/addon-state';
+import { addonFleetReadiness } from '../../../lib/addon-readiness';
 import { maintenanceGateDetail, maintenanceGateStatus, maintenanceMd, maintenanceStatusLabel, readPacketState, waiverAcceptedDate, waiverIsAccepted, waiverIsRecorded, writePacketState, type MaintenanceWindow, type PacketState, type WaiverState } from '../../../lib/packet-state';
 import { NODE_MODEL_STORAGE_KEY, executionHistoryMarkdown, executionMarkdown, executionProgress, readExecutionState, type ExecutionState } from '../../../lib/execution-state';
 import { dataFreshness } from '../../../data/versions';
@@ -148,67 +149,25 @@ const COST_SCENARIOS: Record<CostScenarioId, { label: string; months: number }> 
     bridge: { label: 'Bridge', months: 3 },
     defer: { label: 'Defer', months: 6 },
 };
-type AddonGateStatus = 'passed' | 'warning' | 'blocked';
-const ADDON_STATUS_LABEL: Record<AddonGateStatus, string> = {
-    passed: 'Passed',
-    warning: 'Warning',
-    blocked: 'Blocked',
-};
-function addonStatus(addon: Addon): AddonGateStatus {
-    if (addon.gates.some(gate => gate.status === 'blocked')) {
-        return 'blocked';
-    }
-    if (addon.gates.some(gate => gate.status === 'warning')) {
-        return 'warning';
-    }
-    return 'passed';
-}
-const ADDON_STATUS_ROWS = ADDONS.map(addon => {
-    const status = addonStatus(addon);
-    const openGates = addon.gates.filter(gate => gate.status !== 'passed');
-    return { addon, status, openGates };
-});
-const ADDON_COUNTS = ADDON_STATUS_ROWS.reduce<Record<AddonGateStatus, number>>((counts, row) => {
-    counts[row.status] += 1;
-    return counts;
-}, { passed: 0, warning: 0, blocked: 0 });
-const ADDON_OPEN_GATE_COUNT = ADDON_STATUS_ROWS.reduce((sum, row) => sum + row.openGates.length, 0);
-const ADDON_SUMMARY = `${ADDON_COUNTS.passed} passed / ${ADDON_COUNTS.warning} warning / ${ADDON_COUNTS.blocked} blocked`;
-const ADDON_GATE_STATUS: GateStatus = ADDON_COUNTS.blocked > 0 ? 'blocked'
-    : ADDON_COUNTS.warning > 0 ? 'warning'
-        : 'passed';
 function buildAddonValidationContext(checklistState: AddonChecklistState, targetVersion: string): AddonValidationContext {
-    const totals = ADDONS.reduce((acc, addon) => {
-        const progress = addonChecklistProgress(checklistState, addon.id, addon.validationChecklist.length);
-        return {
-            checkedCount: acc.checkedCount + progress.checkedCount,
-            total: acc.total + progress.total,
-        };
-    }, { checkedCount: 0, total: 0 });
-    const complete = totals.total > 0 && totals.checkedCount >= totals.total;
-    const staleCount = ADDONS.filter(addon => addonEvidenceIsStale(checklistState, addon.id, targetVersion, dataFreshness.checkedAt)).length;
-    const gateStatus: GateStatus = ADDON_GATE_STATUS === 'blocked' ? 'blocked'
-        : ADDON_GATE_STATUS === 'warning' || !complete || staleCount > 0 ? 'warning'
-            : 'passed';
-    const rowsMd = ADDON_STATUS_ROWS.map(row => {
-        const progress = addonChecklistProgress(checklistState, row.addon.id, row.addon.validationChecklist.length);
-        const stale = addonEvidenceIsStale(checklistState, row.addon.id, targetVersion, dataFreshness.checkedAt);
-        const meta = addonEvidenceMeta(checklistState, row.addon.id);
-        const openGateText = row.openGates.length
-            ? ` - ${row.openGates.map(gate => gate.label).join('; ')}`
-            : '';
-        const staleText = stale ? ` · stale evidence${meta ? ` (${meta})` : ''}` : '';
-        return `- ${row.addon.name.padEnd(32)} : ${ADDON_STATUS_LABEL[row.status]} · validation ${progress.checkedCount}/${progress.total}${staleText}${openGateText}`;
+    const fleet = addonFleetReadiness(ADDONS, checklistState, targetVersion);
+    // Unvalidated add-ons block approval the same way a missing scan does. The
+    // gate clears through the user's own checklist evidence or an accepted waiver.
+    const gateStatus: GateStatus = fleet.complete ? 'passed' : 'blocked';
+    const rowsMd = fleet.rows.map(row => {
+        const progress = row.notUsed ? '' : ` · validation ${row.checkedCount}/${row.total}`;
+        const notes = row.notes.length ? ` - ${row.notes.join('; ')}` : '';
+        return `- ${row.addon.name.padEnd(32)} : ${row.label}${progress}${notes}`;
     }).join('\n');
 
     return {
         rowsMd,
-        checkedCount: totals.checkedCount,
-        total: totals.total,
-        staleCount,
-        complete,
+        checkedCount: fleet.checkedCount,
+        total: fleet.total,
+        staleCount: fleet.stale,
+        complete: fleet.complete,
         gateStatus,
-        detail: `${ADDON_SUMMARY}; validation ${totals.checkedCount}/${totals.total}${staleCount > 0 ? `; ${staleCount} stale` : ''}`,
+        detail: fleet.detail,
     };
 }
 function buildPacketContext(fleetRows: PlannerFleetRow[], costScenarioId: CostScenarioId): PacketContext {
@@ -356,7 +315,7 @@ Source: https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.htm
 Clusters currently on extended/EOL lines : ${context.extendedClusterCount}
 Clusters entering billable window     : ${context.billableClusterCount}
 Billable cluster-days                  : ${context.billableClusterDays}
-Unsupported cluster-days after extended support : ${context.unsupportedClusterDays}
+Cluster-days past the AWS auto-upgrade date : ${context.unsupportedClusterDays}
 Rate                          : $${EXTENDED_SUPPORT_RATE.toFixed(2)}/cluster/hour
 Modeled months                : ${context.costScenarioMonths}
 Total extended support fees    : ${context.extendedSupportFeesText}
@@ -378,7 +337,7 @@ ${maintenanceMd(maintenance)}
 [x] Fleet scope defined
 [x] Cost scenario selected
 [${apiResolved ? 'x' : ' '}] API evidence accepted (${scannerOpenCount} open)
-[${addonValidation.gateStatus === 'passed' ? 'x' : ' '}] Add-on readiness complete (${ADDON_OPEN_GATE_COUNT} open checks, ${addonValidation.checkedCount}/${addonValidation.total} validation checks${addonValidation.staleCount > 0 ? `, ${addonValidation.staleCount} stale evidence` : ''})
+[${addonValidation.gateStatus === 'passed' ? 'x' : ' '}] Add-on readiness complete (${addonValidation.checkedCount}/${addonValidation.total} validation checks${addonValidation.staleCount > 0 ? `, ${addonValidation.staleCount} stale evidence` : ''})
 [${maintenanceApproved ? 'x' : ' '}] Maintenance window approved
 
 ## Approval status
@@ -435,7 +394,7 @@ Implementation plan:
 ${packet}
 
 Backout plan:
-Pause upgrade hops, keep previous node groups available, and follow rollback owner instructions from the packet.`,
+Pause upgrade hops, keep previous node groups available, and follow rollback owner instructions from the packet. An in-place EKS control plane upgrade can be rolled back to the previous minor version within 7 days of completing (https://docs.aws.amazon.com/eks/latest/userguide/rollback-cluster.html).`,
         },
         {
             id: 'github',
