@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   app:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -39,20 +39,26 @@ jobs:
           cat /tmp/vite-preview.log
           exit 1
 
+      # Performance scores on shared runners swing by 20+ points between
+      # identical builds, so take the median of three runs.
       - name: Run Lighthouse
         run: |
-          npx --yes lighthouse http://127.0.0.1:4177/app \
-            --chrome-flags="--headless --no-sandbox" \
-            --only-categories=performance,accessibility,best-practices,seo \
-            --output=json \
-            --output-path=/tmp/lighthouse.json
+          for run in 1 2 3; do
+            out=/tmp/lighthouse.json
+            if [ "$run" != 1 ]; then out="/tmp/lighthouse-${run}.json"; fi
+            npx --yes lighthouse http://127.0.0.1:4177/app \
+              --chrome-flags="--headless --no-sandbox" \
+              --only-categories=performance,accessibility,best-practices,seo \
+              --output=json \
+              --output-path="$out"
+          done
 
       - name: Assert Lighthouse budget
-        run: node scripts/assert-lighthouse-budget.mjs /tmp/lighthouse.json
+        run: node scripts/assert-lighthouse-budget.mjs /tmp/lighthouse.json /tmp/lighthouse-2.json /tmp/lighthouse-3.json
 
       - name: Upload Lighthouse report
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: lighthouse-report
-          path: /tmp/lighthouse.json
+          path: /tmp/lighthouse*.json

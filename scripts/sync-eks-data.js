@@ -226,7 +226,12 @@ function sourceCheckedAt() {
   return process.env.DATA_CHECKED_AT || new Date().toISOString().slice(0, 10);
 }
 
-export function buildExpectedVersions(existingVersions, lifecycleVersions, platformVersions, endOfLifeVersions) {
+export function awsNotesUrl(version, standardSupportEnd, today = sourceCheckedAt()) {
+  const page = standardSupportEnd >= today ? 'standard' : 'extended';
+  return `https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-${page}.html#kubernetes-${version.replaceAll('.', '-')}`;
+}
+
+export function buildExpectedVersions(existingVersions, lifecycleVersions, platformVersions, endOfLifeVersions, today = sourceCheckedAt()) {
   const existingByVersion = new Map(existingVersions.map((version) => [version.version, version]));
   const liveVersions = [...lifecycleVersions.values()].sort((a, b) => compareEksVersions(b.version, a.version));
   const archivedExistingVersions = existingVersions
@@ -240,6 +245,7 @@ export function buildExpectedVersions(existingVersions, lifecycleVersions, platf
         ...existing,
         ...version,
         latestPlatform: platformVersions.get(version.version) ?? existing.latestPlatform,
+        notesUrl: awsNotesUrl(version.version, version.standardSupportEnd, today),
         sourceLabel: AWS_SOURCE_LABEL,
         sourceUrl: AWS_LIFECYCLE_HTML_URL,
       };
@@ -460,6 +466,9 @@ async function main() {
   if (write) {
     if (result.skipped) {
       console.warn(result.warnings.join('\n'));
+      if (process.env.GITHUB_ACTIONS === 'true') {
+        console.log(`::warning title=EKS sources unreachable::${result.warnings[0]}`);
+      }
       console.log('Skipped EKS data refresh because live sources were unavailable.');
       return;
     }

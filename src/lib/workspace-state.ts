@@ -4,6 +4,7 @@ import { DEFAULT_PACKET_STATE, normalizePacketState, readPacketState, writePacke
 import { DEFAULT_PLANNER_STATE, normalizePlannerState, readPlannerState, writePlannerState, type PlannerState } from './planner-state';
 import { buildScannerEvidence, DEFAULT_SCANNER_EVIDENCE, writeStoredScannerEvidence, readStoredScannerEvidence, type ScannerEvidence } from './scanner-state';
 import { dataFreshness } from '../data/versions';
+import { PLANNING_DEFAULTS, supportedVersionAt } from '../data/planning';
 
 export interface WorkspaceSnapshot {
   schema: 'eks-upgrade-planner-workspace';
@@ -96,13 +97,19 @@ metadata:
   namespace: prod`;
 
 export function buildSampleWorkspaceSnapshot(now = new Date()): WorkspaceSnapshot {
+  const target = PLANNING_DEFAULTS.target;
+  const firstFrom = supportedVersionAt(PLANNING_DEFAULTS, 0);
+  const firstHop = PLANNING_DEFAULTS.supported[1] ?? target;
+  const windowStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 14, 22, 0));
+  const windowEnd = new Date(windowStart.getTime() + 4 * 3_600_000);
+  const localInput = (date: Date) => date.toISOString().slice(0, 16);
   const planner: PlannerState = {
     ...DEFAULT_PLANNER_STATE,
     fleetRows: [
-      { id: 'prod-payments', name: 'prod-payments', from: '1.31', to: '1.35', clusters: 5 },
-      { id: 'shared-platform', name: 'shared-platform', from: '1.30', to: '1.35', clusters: 3 },
-      { id: 'ml-platform', name: 'ml-platform', from: '1.32', to: '1.35', clusters: 2 },
-      { id: 'dev-sandboxes', name: 'dev-sandboxes', from: '1.33', to: '1.35', clusters: 4 },
+      { id: 'prod-payments', name: 'prod-payments', from: supportedVersionAt(PLANNING_DEFAULTS, 0), to: target, clusters: 5 },
+      { id: 'shared-platform', name: 'shared-platform', from: supportedVersionAt(PLANNING_DEFAULTS, 1), to: target, clusters: 3 },
+      { id: 'ml-platform', name: 'ml-platform', from: supportedVersionAt(PLANNING_DEFAULTS, 2), to: target, clusters: 2 },
+      { id: 'dev-sandboxes', name: 'dev-sandboxes', from: supportedVersionAt(PLANNING_DEFAULTS, 3), to: target, clusters: 4 },
     ],
     delayMonths: 3,
     activeFleetRowId: 'prod-payments',
@@ -110,17 +117,17 @@ export function buildSampleWorkspaceSnapshot(now = new Date()): WorkspaceSnapsho
     completedPacketSteps: ['cost', 'plan', 'scanner', 'guides'],
   };
   let addonChecklist: AddonChecklistState = {};
-  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'vpc-cni', [0, 1, 2, 3], '1.35', dataFreshness.checkedAt);
-  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'coredns', [0, 1], '1.35', dataFreshness.checkedAt);
-  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'kube-proxy', [0, 1, 2, 3], '1.35', dataFreshness.checkedAt);
-  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'ebs-csi', [0, 1, 2], '1.35', dataFreshness.checkedAt);
-  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'aws-lb-controller', [0, 1, 2], '1.35', dataFreshness.checkedAt);
-  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'karpenter', [0, 1, 2, 4], '1.35', dataFreshness.checkedAt);
+  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'vpc-cni', [0, 1, 2, 3], target, dataFreshness.checkedAt);
+  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'coredns', [0, 1], target, dataFreshness.checkedAt);
+  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'kube-proxy', [0, 1, 2, 3], target, dataFreshness.checkedAt);
+  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'ebs-csi', [0, 1, 2], target, dataFreshness.checkedAt);
+  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'aws-lb-controller', [0, 1, 2], target, dataFreshness.checkedAt);
+  addonChecklist = updateAddonChecklistEntry(addonChecklist, 'karpenter', [0, 1, 2, 4], target, dataFreshness.checkedAt);
 
   const packet: PacketState = {
     maintenance: {
-      start: '2026-06-21T22:00',
-      end: '2026-06-22T02:00',
+      start: localInput(windowStart),
+      end: localInput(windowEnd),
       timezone: 'America/Phoenix',
       impactedServices: 'payments-api, shared ingress, batch workers',
       commsChannel: '#platform-changes',
@@ -141,7 +148,7 @@ export function buildSampleWorkspaceSnapshot(now = new Date()): WorkspaceSnapsho
   const execution = updateExecutionStep(
     updateExecutionStep(DEFAULT_EXECUTION_STATE, 'preflight', { status: 'done', notes: 'Evidence packet and CAB ticket attached' }, now),
     'control-plane',
-    { status: 'running', notes: 'prod-payments 1.31 -> 1.32 in maintenance window' },
+    { status: 'running', notes: `prod-payments ${firstFrom} -> ${firstHop} in maintenance window` },
     now,
   );
 
@@ -151,7 +158,7 @@ export function buildSampleWorkspaceSnapshot(now = new Date()): WorkspaceSnapsho
     exportedAt: now.toISOString(),
     dataCheckedAt: dataFreshness.checkedAt,
     planner,
-    scannerEvidence: buildScannerEvidence(SAMPLE_MANIFEST, now, { targetVersion: '1.35', rulesCheckedAt: dataFreshness.checkedAt }),
+    scannerEvidence: buildScannerEvidence(SAMPLE_MANIFEST, now, { targetVersion: target, rulesCheckedAt: dataFreshness.checkedAt }),
     addonChecklist,
     packet,
     execution,

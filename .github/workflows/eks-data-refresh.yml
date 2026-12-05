@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -63,7 +64,12 @@ jobs:
           npm run validate:static-hosting
 
       - name: Open data refresh pull request
+        id: refresh_pr
         if: steps.data_changes.outputs.changed == 'true'
+        # The branch is pushed before the PR is created, so a refused PR (for
+        # example when "Allow GitHub Actions to create and approve pull
+        # requests" is off) still leaves reviewable changes on the branch.
+        continue-on-error: true
         uses: peter-evans/create-pull-request@v7
         with:
           branch: data/eks-live-refresh
@@ -84,3 +90,21 @@ jobs:
             - endoflife.date Amazon EKS archive
 
             Validation runs `npm test`, `npm run lint`, and a production build.
+
+      - name: Fall back to an issue when the PR could not be opened
+        if: steps.data_changes.outputs.changed == 'true' && steps.refresh_pr.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="EKS lifecycle data drift detected"
+          compare="${GITHUB_SERVER_URL}/${REPO}/compare/main...data/eks-live-refresh?expand=1"
+          body=$(printf 'The scheduled EKS data refresh found new upstream data and pushed it to `data/eks-live-refresh`, but could not open a pull request.\n\n- Open the PR: %s\n- Workflow run: %s\n\nTo let the workflow open PRs itself, enable **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**.' "$compare" "$RUN_URL")
+          existing=$(gh api "repos/${REPO}/issues?state=open&creator=app/github-actions&per_page=100" --jq ".[] | select(.title == \"${title}\") | .number" | head -n1)
+          if [ -n "$existing" ]; then
+            echo "::warning::Could not open a PR; issue #${existing} is already open for this drift"
+          else
+            gh api -X POST "repos/${REPO}/issues" -f title="$title" -f body="$body" >/dev/null
+            echo "::warning::Could not open a PR; opened an issue instead"
+          fi

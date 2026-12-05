@@ -61,10 +61,18 @@ jobs:
           else:
               package_root = f"/users/{owner}/packages/container/{package_name}/versions"
 
-          output = subprocess.check_output(
+          result = subprocess.run(
               ["gh", "api", "--paginate", package_root, "--jq", ".[] | @json"],
               text=True,
+              capture_output=True,
           )
+          if result.returncode != 0:
+              if "404" in result.stderr or "Package not found" in result.stderr:
+                  print(f"No GHCR package {package_name} for {owner}; nothing to clean up.")
+                  sys.exit(0)
+              sys.stderr.write(result.stderr)
+              sys.exit(result.returncode)
+          output = result.stdout
           versions = [json.loads(line) for line in output.splitlines() if line.strip()]
 
           preview_versions = []

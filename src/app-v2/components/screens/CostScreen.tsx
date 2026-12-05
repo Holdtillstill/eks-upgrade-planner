@@ -5,6 +5,7 @@ import { MetricTile } from '../ui/MetricTile';
 import { CopyButton } from '../ui/CopyButton';
 import { calculateExtendedSupportFees, calculateFleetExtendedSupportFees, EKS_VERSIONS, EXTENDED_SUPPORT_HOURLY_RATE, formatDaysUntilIsoDate, nearestEksDeadline, SUPPORT_HOURS_PER_MONTH } from '../../data/eks-data';
 import { readPlannerState, totalClusters, updatePlannerState, type CostScenarioId } from '../../../lib/planner-state';
+import { PLANNING_DEFAULTS } from '../../../data/planning';
 type CostMode = 'fleet' | 'single';
 const RATE = EXTENDED_SUPPORT_HOURLY_RATE;
 const HRS = SUPPORT_HOURS_PER_MONTH;
@@ -158,7 +159,7 @@ unsupported_after_eol = ${unsupportedClDays.toLocaleString()} cluster-days`}
     </div>);
 }
 function SingleMode() {
-    const [version, setVersion] = useState('1.31');
+    const [version, setVersion] = useState(PLANNING_DEFAULTS.baseline);
     const [clusters, setClusters] = useState(5);
     const [months, setMonths] = useState(4);
     const exposure = calculateExtendedSupportFees(version, clusters, months);

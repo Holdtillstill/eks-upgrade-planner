@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fleetToCsv, fleetToJson, parseFleetImport } from './fleet-tools';
+import { PLANNING_DEFAULTS } from '../data/planning';
 
 describe('fleet-tools', () => {
   it('parses CSV fleet rows and keeps targets at or above the source version', () => {
@@ -24,7 +25,7 @@ shared,1.30,1.35,3`);
 
     expect(result.sourceType).toBe('json');
     expect(result.rows).toMatchObject([
-      { name: 'prod-control-plane', from: '1.32', to: '1.35', clusters: 1 },
+      { name: 'prod-control-plane', from: '1.32', to: PLANNING_DEFAULTS.target, clusters: 1 },
     ]);
   });
 
@@ -35,8 +36,8 @@ shared,1.30,1.35,3`);
     ]));
 
     expect(result.rows).toMatchObject([
-      { name: 'payments-a', from: '1.31', to: '1.35', clusters: 1 },
-      { name: 'platform-a', from: '1.33', to: '1.35', clusters: 1 },
+      { name: 'payments-a', from: '1.31', to: PLANNING_DEFAULTS.target, clusters: 1 },
+      { name: 'platform-a', from: '1.33', to: PLANNING_DEFAULTS.target, clusters: 1 },
     ]);
   });
 
@@ -45,7 +46,7 @@ shared,1.30,1.35,3`);
 
     expect(result.sourceType).toBe('text');
     expect(result.rows).toMatchObject([
-      { name: 'kubectl-context', from: '1.31', to: '1.35', clusters: 1 },
+      { name: 'kubectl-context', from: '1.31', to: PLANNING_DEFAULTS.target, clusters: 1 },
     ]);
   });
 

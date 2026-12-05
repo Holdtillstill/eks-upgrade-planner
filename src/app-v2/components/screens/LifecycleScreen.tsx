@@ -4,6 +4,7 @@ import { EKS_VERSIONS, type EksVersion, type SupportStatus } from '../../data/ek
 import { StatusPill } from '../ui/StatusPill';
 import { readPlannerState, type PlannerFleetRow } from '../../../lib/planner-state';
 import { dataFreshness } from '../../../data/versions';
+import { PLANNING_DEFAULTS } from '../../../data/planning';
 
 const STATUS_LABEL: Record<SupportStatus, string> = {
     latest: 'Latest', standard: 'Standard', extended: 'Extended', eol: 'End of life', upcoming: 'Upcoming',
@@ -107,8 +108,8 @@ function referenceFor(v: EksVersion) {
         title: `Open AWS EKS lifecycle source for EKS ${v.version}`,
     };
 }
-const GATE_VERSIONS = ['1.36', '1.35', '1.34', '1.33'];
-const DEFAULT_BASELINE_VERSION = '1.31';
+const GATE_VERSIONS = PLANNING_DEFAULTS.gateVersions;
+const DEFAULT_BASELINE_VERSION = PLANNING_DEFAULTS.baseline;
 function VersionGateCard({ vd }: {
     vd: EksVersion;
 }) {
@@ -248,7 +249,7 @@ export function LifecycleScreen() {
             return (<tr key={v.version} onClick={() => setSelectedVersion(v.version)} className={`transition-colors cursor-pointer ${sel ? 'bg-eks-teal-bg/80' : inFleet ? 'bg-info-bg/80 hover:bg-info-bg' : 'hover:bg-muted/40'}`}>
                     <td className={`border-l-4 px-5 py-3 ${sel ? 'border-primary' : inFleet ? 'border-info' : 'border-transparent'}`}>
                       <div className="flex items-center gap-2">
-                        <span className={`font-mono font-semibold text-[13px] ${sel ? 'text-primary' : 'text-foreground'}`}>
+                        <span className={`whitespace-nowrap font-mono font-semibold text-[13px] ${sel ? 'text-primary' : 'text-foreground'}`}>
                           EKS {v.version}
                         </span>
                         {inFleet && <StatusPill variant="info" size="xs" showIcon={false} label="In fleet"/>}
@@ -269,7 +270,7 @@ export function LifecycleScreen() {
                       <span className="font-mono text-[12px] text-muted-foreground">{v.extendedEnd}</span>
                     </td>
                     <td className="px-5 py-3 hidden lg:table-cell">
-                      <span className="text-[11px] text-muted-foreground">{v.platform}</span>
+                      <span className="whitespace-nowrap text-[11px] text-muted-foreground">{v.platform}</span>
                     </td>
                     <td className="px-5 py-3">
                       <span className={`font-mono text-[12px] font-semibold ${daysTone(v)}`}>

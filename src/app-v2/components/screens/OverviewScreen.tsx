@@ -28,6 +28,7 @@ import { fleetToCsv, fleetToJson, parseFleetImport, type FleetImportResult } fro
 import { applyWorkspaceSnapshot, buildSampleWorkspaceSnapshot, parseWorkspaceSnapshot, workspaceSnapshotToJson } from '../../../lib/workspace-state';
 import { dataFreshness } from '../../../data/versions';
 import { safeArtifactName } from '../../../lib/download';
+import { PLANNING_DEFAULTS } from '../../../data/planning';
 /* ─────────────────────────────────────────────────────────────
    Upgrade path — version chip pipeline
    ───────────────────────────────────────────────────────────── */
@@ -221,7 +222,7 @@ export function OverviewScreen({ onNavigate }: {
     }, [activeId, checked, delay, fleet]);
     const addRow = () => {
         const id = Date.now().toString();
-        setFleet(p => [...p, { id, name: 'new-scope', from: '1.31', to: '1.35', clusters: 1 }]);
+        setFleet(p => [...p, { id, name: 'new-scope', from: PLANNING_DEFAULTS.baseline, to: PLANNING_DEFAULTS.target, clusters: 1 }]);
         setActiveId(id);
     };
     const loadSampleFleet = () => {
@@ -339,7 +340,7 @@ export function OverviewScreen({ onNavigate }: {
             </div>
           </div>
           <div className="flex items-center gap-4 text-[11px] font-mono shrink-0 text-muted-foreground">
-            <span>{versionHopCount(activeRow?.from ?? '1.31', activeRow?.to ?? '1.35')} hops</span>
+            <span>{versionHopCount(activeRow?.from ?? PLANNING_DEFAULTS.baseline, activeRow?.to ?? PLANNING_DEFAULTS.target)} hops</span>
             <span>·</span>
             <span>{activeRow?.clusters ?? 0} clusters</span>
           </div>
@@ -347,7 +348,7 @@ export function OverviewScreen({ onNavigate }: {
 
         {/* Node graph */}
         <div className="px-6 py-5">
-          <UpgradePath from={activeRow?.from ?? '1.31'} to={activeRow?.to ?? '1.35'}/>
+          <UpgradePath from={activeRow?.from ?? PLANNING_DEFAULTS.baseline} to={activeRow?.to ?? PLANNING_DEFAULTS.target}/>
         </div>
 
         {/* Meta strip */}

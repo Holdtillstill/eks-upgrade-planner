@@ -93,11 +93,11 @@ const dataCheckedDate = new Intl.DateTimeFormat('en-US', {
 const EXTERNAL_SCANNER_COMMANDS = [
     {
         label: 'kubent',
-        command: 'kubent --target-version 1.35 --output json',
+        command: 'kubent --target-version {target} --output json',
     },
     {
         label: 'pluto',
-        command: 'pluto detect-files -d ./manifests --target-versions k8s=v1.35 -o json',
+        command: 'pluto detect-files -d ./manifests --target-versions k8s=v{target} -o json',
     },
 ];
 
@@ -251,7 +251,7 @@ export function ScannerScreen() {
           </div>
           <div className="divide-y divide-border">
             {EXTERNAL_SCANNER_COMMANDS.map(item => {
-                const command = item.command.replace('1.35', targetVersion);
+                const command = item.command.replace('{target}', targetVersion);
                 return (<div key={item.label} className="flex items-center gap-3 px-4 py-2">
                   <span className="w-16 shrink-0 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{item.label}</span>
                   <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground">{command}</code>

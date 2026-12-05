@@ -254,6 +254,18 @@ changes. The public snapshot date reflects the last verified dataset update
 committed to the repo; no-op daily checks stay visible in GitHub Actions rather
 than opening date-only pull requests.
 
+If the repository setting **Settings > Actions > General > Allow GitHub Actions
+to create and approve pull requests** is off, the workflow still pushes the
+refreshed data to the `data/eks-live-refresh` branch and opens an issue with a
+one-click compare link instead of failing silently.
+
+UI defaults are derived from the dataset, not hard-coded: `src/data/planning.ts`
+picks the planning baseline (oldest version still in extended support), the
+default target (newest release), the lifecycle quick-gate versions, and the
+sample fleet rows from `src/data/versions.ts`. A merged data refresh therefore
+updates the banner, planner, cost model, guides, scanner commands, and sample
+workspace without code changes.
+
 ## Known limitations
 
 - The scanner is regex/text based, not a full Kubernetes schema validator.

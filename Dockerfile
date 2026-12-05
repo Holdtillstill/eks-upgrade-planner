@@ -19,7 +19,13 @@ RUN npm run build
 FROM node:24-alpine AS runtime
 WORKDIR /app
 
-RUN apk upgrade --no-cache libcrypto3 libssl3
+# The server uses only Node built-ins, so drop the package managers bundled in
+# the base image: they are unused at runtime and carry their own CVEs
+# (e.g. npm's bundled node-tar), which fail the image scan.
+RUN apk upgrade --no-cache libcrypto3 libssl3 \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 
 ARG APP_VERSION=0.1.0
 ARG SOURCE_VERSION=unknown
