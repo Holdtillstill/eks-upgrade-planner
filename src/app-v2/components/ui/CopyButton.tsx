@@ -28,7 +28,7 @@ export function CopyButton({ text, label, size = 'sm', className = '', }: {
     };
     const copied = state === 'copied';
     const failed = state === 'failed';
-    const pad = size === 'sm' ? 'px-2 py-1 text-[11px] gap-1' : 'px-3 py-1.5 text-xs gap-1.5';
+    const pad = size === 'sm' ? 'px-2 py-1 text-[12px] gap-1' : 'px-3 py-1.5 text-xs gap-1.5';
     const buttonTone = copied
         ? 'border-success-border bg-success-bg text-success'
         : failed
@@ -55,8 +55,8 @@ export function CopyButton({ text, label, size = 'sm', className = '', }: {
         </button>
       </div>
       <div className="p-3">
-        <textarea ref={fallbackRef} value={text} readOnly onFocus={event => event.currentTarget.select()} className="h-36 w-full resize-none rounded-lg border border-border bg-muted p-3 font-mono text-[11px] text-foreground focus:outline-none focus:ring-1 focus:ring-danger"/>
-        <p className="mt-2 text-[11px] text-muted-foreground">Select the text above and copy it with Cmd+C.</p>
+        <textarea ref={fallbackRef} value={text} readOnly onFocus={event => event.currentTarget.select()} className="h-36 w-full resize-none rounded-lg border border-border bg-muted p-3 font-mono text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-danger"/>
+        <p className="mt-2 text-[12px] text-muted-foreground">Select the text above and copy it with Cmd+C.</p>
       </div>
     </div>)}
   </>);

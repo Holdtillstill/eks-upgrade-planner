@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2, ArrowRight, ExternalLink, ChevronRight, AlertTriangle, Upload, RotateCcw, Database, FileJson } from 'lucide-react';
+import { Plus, Trash2, ArrowRight, ExternalLink, ChevronRight, AlertTriangle, Upload, Download, RotateCcw, Database, FileJson } from 'lucide-react';
 import { StatusPill } from '../ui/StatusPill';
 import { MetricTile } from '../ui/MetricTile';
 import { GateRow, type GateStatus } from '../ui/RiskGate';
@@ -65,11 +65,11 @@ function VersionChip({ version, role }: {
     return (<div className="flex flex-col items-center shrink-0">
       {/* Chip */}
 	      <div className={`w-[74px] flex flex-col items-center justify-center rounded-xl border-2 py-2.5 transition-all ${tone}`}>
-        <span className="text-[10px] font-semibold uppercase tracking-widest">EKS</span>
+        <span className="text-[11px] font-semibold uppercase tracking-widest">EKS</span>
         <span className="text-base font-mono font-bold leading-none">{version}</span>
       </div>
       {/* Label */}
-      <span className="mt-1.5 text-[10px] font-semibold text-muted-foreground">
+      <span className="mt-1.5 text-[11px] font-semibold text-muted-foreground">
         {isCurrent ? 'Current' : isTarget ? 'Target' : '\u00a0'}
       </span>
     </div>);
@@ -89,7 +89,7 @@ function UpgradePath({ from, to }: {
     const visible = fromIdx >= 0 && toIdx >= fromIdx
         ? ALL_HOPS.slice(Math.max(0, fromIdx), toIdx + 1)
         : [from, to];
-    return (<div tabIndex={0} className="flex items-start overflow-x-auto pb-2 gap-0 focus:outline-none focus:ring-1 focus:ring-primary" role="list" aria-label="Upgrade hops">
+    return (<div className="flex flex-wrap items-start gap-y-3" role="list" aria-label="Upgrade hops">
       {visible.map((v, i) => {
             const role: ChipRole = v === from ? 'current' :
                 v === to ? 'target' : 'hop';
@@ -119,6 +119,7 @@ export function OverviewScreen({ onNavigate }: {
     const [packetState, setPacketState] = useState<PacketState>(readPacketState);
     const [addonChecklistState, setAddonChecklistState] = useState<AddonChecklistState>(readAddonChecklistState);
     const [importOpen, setImportOpen] = useState(false);
+    const [exportOpen, setExportOpen] = useState(false);
     const [importText, setImportText] = useState('');
     const [importResult, setImportResult] = useState<FleetImportResult | null>(null);
     const activeRow = fleet.find(r => r.id === activeId) ?? fleet[0];
@@ -141,14 +142,9 @@ export function OverviewScreen({ onNavigate }: {
     const scannerRunDetail = 'Run on Scanner: paste manifests and click Scan manifest, or import kubent/Pluto output.';
     const feeExposure = calculateFleetExtendedSupportFees(fleet, delay);
     const fmtFees = feeExposure.totalFees.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-    const billableClusterDaysText = feeExposure.billableClusterDays.toLocaleString();
     const unsupportedClusterDaysText = feeExposure.unsupportedClusterDays.toLocaleString();
-    const lifecycleExposureText = feeExposure.unsupportedClusterDays > 0
-        ? `${billableClusterDaysText} billable · ${unsupportedClusterDaysText} past forced upgrade`
-        : `${billableClusterDaysText} billable cluster-days`;
     const fleetDeadline = nearestEksDeadline(fleet.map(row => row.from));
     const deadlineValue = fleetDeadline ? formatDaysUntilIsoDate(fleetDeadline.date) : 'Unavailable';
-    const deadlineMetric = fleetDeadline ? formatDaysUntilIsoDate(fleetDeadline.date, 'short') : 'n/a';
     const deadlineSub = fleetDeadline ? `EKS ${fleetDeadline.version} ${fleetDeadline.shortPhase} · ${fleetDeadline.date}` : 'Version data unavailable';
     const maintenanceStatus = maintenanceGateStatus(packetState.maintenance);
     const nextAction = scannerGateStatus !== 'passed'
@@ -309,7 +305,7 @@ export function OverviewScreen({ onNavigate }: {
         <div className="flex items-center justify-between gap-4 px-6 py-4 border-b">
           <div className="flex items-center gap-3 flex-wrap">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
                 Upgrade path
               </p>
               <div className="flex items-center gap-2.5 mt-0.5 flex-wrap">
@@ -320,7 +316,7 @@ export function OverviewScreen({ onNavigate }: {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-4 text-[11px] font-mono shrink-0 text-muted-foreground">
+          <div className="flex items-center gap-4 text-[12px] font-mono shrink-0 text-muted-foreground">
             <span>{versionHopCount(activeRow?.from ?? PLANNING_DEFAULTS.baseline, activeRow?.to ?? PLANNING_DEFAULTS.target)} hops</span>
             <span>·</span>
             <span>{activeRow?.clusters ?? 0} clusters</span>
@@ -361,14 +357,14 @@ export function OverviewScreen({ onNavigate }: {
             },
 	        ].map((m, i) => {
                 const content = (<>
-              <p className="text-[10px] font-semibold uppercase tracking-widest mb-1 text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-widest mb-1 text-muted-foreground">
                 {m.label}
               </p>
 	              <p className={`text-[15px] font-semibold font-mono ${m.tone}`}>
                 {m.value}
               </p>
-              <p className="text-[11px] mt-0.5 text-muted-foreground">{m.sub}</p>
-              <span className="mt-2 inline-flex text-[10px] font-semibold text-primary">{m.actionLabel}</span>
+              <p className="text-[12px] mt-0.5 text-muted-foreground">{m.sub}</p>
+              <span className="mt-2 inline-flex text-[11px] font-semibold text-primary">{m.actionLabel}</span>
             </>);
                 return (<button key={m.label} type="button" onClick={m.action} className={`px-6 py-4 text-left transition-colors hover:bg-muted/60 focus:outline-none focus:ring-1 focus:ring-primary ${i < 2 ? 'sm:border-r sm:border-border' : ''}`}>
                   {content}
@@ -378,11 +374,11 @@ export function OverviewScreen({ onNavigate }: {
 
         {/* Delay slider */}
         <div className="flex items-center gap-4 px-6 py-3 border-t bg-muted">
-	          <label htmlFor="delay-slider" className="text-[11px] shrink-0 text-muted-foreground">
+	          <label htmlFor="delay-slider" className="text-[12px] shrink-0 text-muted-foreground">
 	            Upgrade delay
 	          </label>
 	          <input id="delay-slider" type="range" min={0} max={12} step={1} value={delay} onChange={e => setDelay(+e.target.value)} className="range-control flex-1"/>
-          <span className="text-[11px] font-mono font-semibold w-20 text-right">
+          <span className="text-[12px] font-mono font-semibold w-20 text-right">
             {delay} month{delay !== 1 ? 's' : ''}
           </span>
         </div>
@@ -390,10 +386,10 @@ export function OverviewScreen({ onNavigate }: {
 
       {/* ── Scope row selector ────────────────────── */}
       <div className="flex items-center gap-2 flex-wrap rounded-lg px-4 py-3 card-shadow">
-        <p className="text-[10px] font-semibold uppercase tracking-widest mr-2 text-muted-foreground">
+        <p className="text-[11px] font-semibold uppercase tracking-widest mr-2 text-muted-foreground">
           Path view scope
         </p>
-        {fleet.map(row => (<button key={row.id} onClick={() => setActiveId(row.id)} className={`flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-medium transition-all ${activeId === row.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border-solid bg-muted text-muted-foreground hover:text-foreground'}`}>
+        {fleet.map(row => (<button key={row.id} onClick={() => setActiveId(row.id)} className={`flex items-center gap-2 px-3 py-1 rounded-full border text-[12px] font-medium transition-all ${activeId === row.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border-solid bg-muted text-muted-foreground hover:text-foreground'}`}>
             <span className="font-mono">{row.name}</span>
             <span className="font-mono">{row.from}→{row.to}</span>
             <span>{row.clusters} cluster{row.clusters !== 1 ? 's' : ''}</span>
@@ -401,12 +397,11 @@ export function OverviewScreen({ onNavigate }: {
       </div>
 
       {/* ── Metric tiles ─────────────────────────── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="Total clusters" value={totalClusters} sublabel={`${fleet.length} scope rows`}/>
         <MetricTile label="In extended support" value={extClusters} sublabel="billing active" accent="warning" onClick={() => onNavigate('lifecycle')} actionLabel="Open Lifecycle"/>
-        <MetricTile label="Billable ext. fees" value={fmtFees} sublabel={lifecycleExposureText} accent="danger" onClick={() => onNavigate('cost')} actionLabel="Open Cost"/>
         <MetricTile label="Deprecated API scan" value={scannerGateStatus === 'queued' ? 'Needs scan' : scannerOpen} sublabel={scannerGateStatus === 'queued' ? 'Run on Scanner page' : scannerOpen === 0 ? 'latest scan clean' : 'scanner findings'} accent={scannerGateStatus === 'queued' ? 'warning' : scannerOpen === 0 ? 'success' : 'warning'} onClick={() => onNavigate('scanner')} actionLabel={scannerGateStatus === 'passed' ? 'View evidence' : 'Open Scanner'}/>
-        <MetricTile label="Nearest deadline" value={deadlineMetric} sublabel={deadlineSub} accent="teal" onClick={() => onNavigate('lifecycle')} actionLabel="Open Lifecycle"/>
+        <MetricTile label="Add-ons validated" value={`${addonFleet.validated}/${addonFleet.rows.length - addonFleet.notUsed}`} sublabel={`${addonFleet.checkedCount} of ${addonFleet.total} checks done`} accent={addonFleet.status === 'passed' ? 'success' : 'warning'} onClick={() => onNavigate('addons')} actionLabel="Open Add-ons"/>
       </div>
 
       {/* ── Lower section ─────────────────────────── */}
@@ -420,7 +415,7 @@ export function OverviewScreen({ onNavigate }: {
             <div className="flex items-center justify-between px-5 py-3 border-b">
               <p className="text-[12px] font-semibold">Readiness gates</p>
               <div className="flex items-center gap-2">
-                <div className={`flex items-center gap-1.5 text-[11px] ${gateSummaryTone}`}>
+                <div className={`flex items-center gap-1.5 text-[12px] ${gateSummaryTone}`}>
                   <AlertTriangle size={11}/>
                   <span>{gateSummary}</span>
                 </div>
@@ -436,36 +431,43 @@ export function OverviewScreen({ onNavigate }: {
             <div className="flex items-center justify-between gap-3 px-5 py-3 border-b flex-wrap">
               <div>
                 <p className="text-[12px] font-semibold">Fleet scope</p>
-                {isSampleFleet(fleet) && (<p className="mt-0.5 text-[11px] text-warning">Example fleet. Edit these rows or use Import to model your own clusters.</p>)}
+                {isSampleFleet(fleet) && (<p className="mt-0.5 text-[12px] text-warning">Example fleet. Edit these rows or use Import to model your own clusters.</p>)}
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <CopyButton text={fleetToCsv(fleet)} label="Copy CSV" size="sm"/>
-                <CopyButton text={fleetToJson(fleet)} label="Copy JSON" size="sm"/>
-                <CopyButton text={workspaceSnapshotToJson()} label="Copy workspace" size="sm"/>
-                <DownloadButton text={workspaceSnapshotToJson()} filename={safeArtifactName('eks-upgrade-planner-workspace', 'json')} label="Download workspace" mimeType="application/json;charset=utf-8" size="sm"/>
-                <button onClick={() => setImportOpen(open => !open)} className="flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary">
+                <button onClick={() => setExportOpen(open => !open)} aria-expanded={exportOpen} className="flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary">
+                  <Download size={12}/>
+                  Export
+                </button>
+                <button onClick={() => setImportOpen(open => !open)} aria-expanded={importOpen} className="flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary">
                   <Upload size={12}/>
                   Import
                 </button>
-                <button onClick={loadSampleWorkspace} className="flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary">
+                <button onClick={loadSampleWorkspace} className="flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary">
                   <Database size={12}/>
                   Sample story
                 </button>
-                <button onClick={resetWorkspace} className="flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-danger hover:text-danger">
+                <button onClick={resetWorkspace} className="flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:border-danger hover:text-danger">
                   <RotateCcw size={12}/>
                   Reset
                 </button>
-                <button onClick={addRow} className="flex items-center gap-1.5 rounded border border-primary bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
+                <button onClick={addRow} className="flex items-center gap-1.5 rounded border border-primary bg-primary px-2 py-1 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
                   <Plus size={12}/>
                   Add row
                 </button>
               </div>
             </div>
+            {exportOpen && (<div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted px-5 py-3">
+              <p className="mr-1 text-[12px] text-muted-foreground">Fleet rows only, or the whole workspace with evidence and packet state.</p>
+              <CopyButton text={fleetToCsv(fleet)} label="Copy CSV" size="sm"/>
+              <CopyButton text={fleetToJson(fleet)} label="Copy JSON" size="sm"/>
+              <CopyButton text={workspaceSnapshotToJson()} label="Copy workspace" size="sm"/>
+              <DownloadButton text={workspaceSnapshotToJson()} filename={safeArtifactName('eks-upgrade-planner-workspace', 'json')} label="Download workspace" mimeType="application/json;charset=utf-8" size="sm"/>
+            </div>)}
             {importOpen && (<div className="border-b border-border bg-muted p-4">
               <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1fr_280px]">
-                <label className="block text-[11px] font-semibold text-foreground">
+                <label className="block text-[12px] font-semibold text-foreground">
                   Paste workspace or fleet data
-                  <textarea value={importText} onChange={event => setImportText(event.target.value)} placeholder={'Workspace JSON, fleet CSV/JSON, AWS EKS describe-cluster JSON, or kubectl text\\n\\nCSV: name,from,to,clusters\\nprod-payments,1.31,1.35,5\\n\\nWorkspace JSON: {"schema":"eks-upgrade-planner-workspace",...}'} className="mt-1 h-36 w-full resize-none rounded-lg border border-border bg-card px-3 py-2 font-mono text-[11px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
+                  <textarea value={importText} onChange={event => setImportText(event.target.value)} placeholder={'Workspace JSON, fleet CSV/JSON, AWS EKS describe-cluster JSON, or kubectl text\\n\\nCSV: name,from,to,clusters\\nprod-payments,1.31,1.35,5\\n\\nWorkspace JSON: {"schema":"eks-upgrade-planner-workspace",...}'} className="mt-1 h-36 w-full resize-none rounded-lg border border-border bg-card px-3 py-2 font-mono text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
                 </label>
                 <div className="flex flex-col justify-end gap-2">
                   <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-primary">
@@ -483,17 +485,17 @@ export function OverviewScreen({ onNavigate }: {
               </div>
               <div className="mt-3 rounded-lg border border-border bg-card">
                 <div className="border-b border-border px-3 py-2">
-                  <p className="text-[11px] font-semibold">Inventory import commands</p>
+                  <p className="text-[12px] font-semibold">Inventory import commands</p>
                 </div>
                 <div className="divide-y divide-border">
                   {INVENTORY_IMPORT_COMMANDS.map(item => (<div key={item.label} className="flex items-center gap-3 px-3 py-2">
-                    <span className="w-32 shrink-0 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{item.label}</span>
-                    <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground">{item.command}</code>
+                    <span className="w-32 shrink-0 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{item.label}</span>
+                    <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground">{item.command}</code>
                     <CopyButton text={item.command} size="sm"/>
                   </div>))}
                 </div>
               </div>
-              {importResult && (<div className="mt-3 rounded-lg border border-border bg-card px-3 py-2 text-[11px]">
+              {importResult && (<div className="mt-3 rounded-lg border border-border bg-card px-3 py-2 text-[12px]">
                 <p className="font-semibold">
                   {importResult.rows.length} row{importResult.rows.length !== 1 ? 's' : ''} parsed from {importResult.sourceType.toUpperCase()}
                 </p>
@@ -504,10 +506,10 @@ export function OverviewScreen({ onNavigate }: {
             </div>)}
 
             <div tabIndex={0} aria-label="Fleet scope table" className="overflow-x-auto focus:outline-none focus:ring-1 focus:ring-primary">
-	              <table className="w-full table-fixed text-[12px]">
+	              <table className="w-full min-w-[520px] table-fixed text-[12px]">
                 <thead>
                   <tr>
-                    {['Name', 'Route', 'Clusters', 'Remove'].map(h => (<th key={h} className="text-left px-5 py-2 font-semibold">
+                    {['Name', 'Route', 'Clusters', 'Remove'].map(h => (<th key={h} className={`text-left px-5 py-2 font-semibold ${h === 'Route' ? 'w-[190px]' : h === 'Clusters' ? 'w-[90px]' : h === 'Remove' ? 'w-[56px]' : ''}`}>
                         {h === 'Remove' ? <span className="sr-only">{h}</span> : h}
                       </th>))}
                   </tr>
@@ -521,11 +523,11 @@ export function OverviewScreen({ onNavigate }: {
                       </td>
                       <td className="px-5 py-2.5">
                         <div className="flex items-center gap-1 font-mono text-[12px]">
-	                          <select value={row.from} onChange={e => updateRouteFrom(row.id, e.target.value)} className="w-[64px] rounded border border-border bg-card px-1.5 py-1 text-center font-mono text-[11px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary" aria-label={`From version for ${row.name}`}>
+	                          <select value={row.from} onChange={e => updateRouteFrom(row.id, e.target.value)} className="w-[64px] rounded border border-border bg-card px-1.5 py-1 text-center font-mono text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary" aria-label={`From version for ${row.name}`}>
 	                            {ALL_HOPS.map(version => (<option key={version} value={version}>{version}</option>))}
 	                          </select>
 	                          <ArrowRight size={12}/>
-	                          <select value={row.to} onChange={e => updateRouteTo(row.id, e.target.value)} className="w-[64px] rounded border border-border bg-card px-1.5 py-1 text-center font-mono text-[11px] text-primary focus:outline-none focus:ring-1 focus:ring-primary" aria-label={`Target version for ${row.name}`}>
+	                          <select value={row.to} onChange={e => updateRouteTo(row.id, e.target.value)} className="w-[64px] rounded border border-border bg-card px-1.5 py-1 text-center font-mono text-[12px] text-primary focus:outline-none focus:ring-1 focus:ring-primary" aria-label={`Target version for ${row.name}`}>
 	                            {targetOptionsFor(row.from).map(version => (<option key={version} value={version}>{version}</option>))}
 	                          </select>
                         </div>
@@ -545,7 +547,7 @@ export function OverviewScreen({ onNavigate }: {
                 </tbody>
               </table>
             </div>
-            <div className="px-5 py-2 flex items-center gap-3 text-[11px] bg-muted text-muted-foreground">
+            <div className="px-5 py-2 flex items-center gap-3 text-[12px] bg-muted text-muted-foreground">
               <span>{fleet.length} row{fleet.length !== 1 ? 's' : ''}</span>
               <span>·</span>
               <span className="font-mono">{totalClusters} clusters</span>
@@ -560,7 +562,7 @@ export function OverviewScreen({ onNavigate }: {
           <div className="rounded-xl overflow-hidden card-shadow">
             <div className="flex items-center justify-between px-5 py-3 border-b">
               <p className="text-[12px] font-semibold">Change packet</p>
-              <span className="text-[10px] font-semibold font-mono">
+              <span className="text-[11px] font-semibold font-mono">
                 {completedCount}/{PACKET_STEPS.length}
               </span>
             </div>
@@ -590,12 +592,6 @@ export function OverviewScreen({ onNavigate }: {
         })}
             </div>
 
-            <div className="px-4 pb-4 pt-2 space-y-1.5">
-	              {PACKET_STEPS.map(step => (<button key={step.id} onClick={() => onNavigate(step.screen)} className="w-full flex items-center justify-between rounded-lg border border-border px-3 py-2 text-[11px] font-medium text-foreground transition-all hover:border-primary hover:text-primary">
-                  {step.label}
-                  <ExternalLink size={11}/>
-                </button>))}
-            </div>
           </div>
 
           {/* Blocker callout */}
@@ -604,7 +600,7 @@ export function OverviewScreen({ onNavigate }: {
               <AlertTriangle size={13} className="text-danger"/>
               <p className="text-[12px] font-semibold text-danger">{nextAction.value}</p>
             </div>
-            <ul className="space-y-1 text-[11px] text-foreground">
+            <ul className="space-y-1 text-[12px] text-foreground">
               <li className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-danger"/>
                 {nextAction.sub}
@@ -614,19 +610,23 @@ export function OverviewScreen({ onNavigate }: {
                 {addonGateDetail}
               </li>
             </ul>
-            <button type="button" onClick={() => onNavigate(nextAction.screen)} className="mt-3 rounded-lg border border-danger-border bg-card px-3 py-2 text-[11px] font-semibold text-danger transition-colors hover:bg-danger-bg focus:outline-none focus:ring-1 focus:ring-danger">
+            <button type="button" onClick={() => onNavigate(nextAction.screen)} className="mt-3 rounded-lg border border-danger-border bg-card px-3 py-2 text-[12px] font-semibold text-danger transition-colors hover:bg-danger-bg focus:outline-none focus:ring-1 focus:ring-danger">
               {nextAction.label}
             </button>
           </div>
 
           {/* Source citations */}
           <div className="rounded-xl p-4 bg-card border border-border">
-            <p className="text-[11px] font-semibold mb-2">Sources</p>
-            <div className="space-y-1.5 text-[11px]">
-              {['AWS EKS lifecycle table', 'EKS extended support pricing', 'k8s deprecation guide'].map(s => (<div key={s} className="flex items-center gap-1.5 cursor-pointer hover:text-primary transition-colors">
-                  <ExternalLink size={10}/>{s}
-                </div>))}
-              <p className="text-[10px] pt-1.5 text-muted-foreground">
+            <p className="text-[12px] font-semibold mb-2">Sources</p>
+            <div className="space-y-1.5 text-[12px]">
+              {[
+            { label: 'AWS EKS lifecycle table', href: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html' },
+            { label: 'EKS extended support pricing', href: 'https://aws.amazon.com/eks/pricing/' },
+            { label: 'Kubernetes deprecation guide', href: 'https://kubernetes.io/docs/reference/using-api/deprecation-guide/' },
+        ].map(source => (<a key={source.label} href={source.href} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-primary hover:underline">
+                  <ExternalLink size={10}/>{source.label}
+                </a>))}
+              <p className="text-[11px] pt-1.5 text-muted-foreground">
                 Local only · no AWS API calls
               </p>
             </div>

@@ -51,5 +51,5 @@ systems, credentials, or organization-specific workflow integration.
 - Keep public production on S3 and CloudFront unless a backend becomes
   necessary.
 - Treat EKS as an on-demand preview target only, with explicit TTL cleanup.
-- Keep production deploys manual unless there is a clear release process that
-  justifies automatic deploys from `main`.
+- Production deploys run automatically from `main` so merged data refreshes
+  go live. Keep the path filter narrow so unrelated merges do not deploy.

@@ -524,7 +524,7 @@ export function PacketScreen({ onNavigate = () => undefined }: {
           </div>
           <div>
             <h2 className="text-[13px] font-semibold">Change packet</h2>
-            <p className="text-[11px] text-muted-foreground">Evidence assembly for change approvals</p>
+            <p className="text-[12px] text-muted-foreground">Evidence assembly for change approvals</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -542,41 +542,44 @@ export function PacketScreen({ onNavigate = () => undefined }: {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <p className="text-[12px] font-semibold text-danger">{acceptedWaiver ? 'Approval uses accepted waiver' : 'Approval is blocked'}</p>
-            <p className="mt-1 text-[11px] text-foreground">
+            <p className="mt-1 text-[12px] text-foreground">
               {acceptedWaiver
                   ? 'The packet can be copied for approval with waiver acceptance recorded, while the underlying blocked gates remain visible.'
                   : 'Resolve the blocked gates or record a waiver owner, reason, and approver acceptance. A recorded waiver is not an approval until accepted.'}
             </p>
-            <p className="mt-2 text-[11px] font-mono text-danger">
+            <p className="mt-2 text-[12px] font-mono text-danger">
               {blockingGates.map(gate => gate.label).join(' · ')}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {firstBlockingAction?.actionScreen && (<button type="button" onClick={() => onNavigate(firstBlockingAction.actionScreen!)} aria-label={`${firstBlockingAction.actionLabel ?? 'Open'} ${firstBlockingAction.label}`} className="rounded-lg border border-danger-border bg-card px-3 py-1.5 text-[11px] font-semibold text-danger transition-colors hover:bg-danger-bg focus:outline-none focus:ring-1 focus:ring-danger">
+            {firstBlockingAction?.actionScreen && (<button type="button" onClick={() => onNavigate(firstBlockingAction.actionScreen!)} aria-label={`${firstBlockingAction.actionLabel ?? 'Open'} ${firstBlockingAction.label}`} className="rounded-lg border border-danger-border bg-card px-3 py-1.5 text-[12px] font-semibold text-danger transition-colors hover:bg-danger-bg focus:outline-none focus:ring-1 focus:ring-danger">
               {firstBlockingAction.actionLabel ?? 'Open'}
             </button>)}
             <StatusPill variant={acceptedWaiver ? 'warning' : hasWaiver ? 'warning' : 'blocked'} size="xs" label={acceptedWaiver ? 'Accepted waiver' : hasWaiver ? 'Waiver recorded - review required' : 'Blocked'}/>
           </div>
         </div>
+        <details className="mt-3" open={hasWaiver}>
+          <summary className="cursor-pointer text-[12px] font-semibold text-danger">Record a waiver instead</summary>
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-[180px_1fr_180px]">
-          <label className="block text-[11px] font-semibold text-foreground">
+          <label className="block text-[12px] font-semibold text-foreground">
             Waiver owner
             <input value={waiver.owner} onChange={event => updateWaiver('owner', event.target.value)} placeholder="name or team" className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-danger"/>
           </label>
-          <label className="block text-[11px] font-semibold text-foreground">
+          <label className="block text-[12px] font-semibold text-foreground">
             Waiver reason
             <input value={waiver.reason} onChange={event => updateWaiver('reason', event.target.value)} placeholder="risk accepted until..." className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-danger"/>
           </label>
-          <label className="block text-[11px] font-semibold text-foreground">
+          <label className="block text-[12px] font-semibold text-foreground">
             Approver
             <input value={waiver.approver} onChange={event => updateWaiver('approver', event.target.value)} placeholder="approval owner" className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-danger"/>
           </label>
         </div>
-        <label className="mt-3 flex items-center gap-2 rounded-lg border border-danger-border bg-card/70 px-3 py-2 text-[11px] font-semibold text-foreground">
+        <label className="mt-3 flex items-center gap-2 rounded-lg border border-danger-border bg-card/70 px-3 py-2 text-[12px] font-semibold text-foreground">
           <input type="checkbox" checked={waiver.accepted} onChange={event => toggleWaiverAcceptance(event.target.checked)} disabled={!hasWaiver || waiver.approver.trim().length === 0} className="h-3.5 w-3.5 accent-primary disabled:opacity-50"/>
           Approver accepted this waiver
-          {waiver.acceptedAt && <span className="ml-auto font-mono text-[10px] text-muted-foreground">{waiverAcceptedDate(waiver)}</span>}
+          {waiver.acceptedAt && <span className="ml-auto font-mono text-[11px] text-muted-foreground">{waiverAcceptedDate(waiver)}</span>}
         </label>
+        </details>
       </div>)}
 
       <div className="print-packet rounded-xl overflow-hidden card-shadow">
@@ -585,15 +588,15 @@ export function PacketScreen({ onNavigate = () => undefined }: {
           <StatusPill variant={maintenanceGateStatus(maintenance)} size="xs" label={maintenanceStatusLabel(maintenance)}/>
         </div>
         <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-3">
-          <label className="block text-[11px] font-semibold">
+          <label className="block text-[12px] font-semibold">
             Start
             <input type="datetime-local" value={maintenance.start} onChange={event => updateMaintenance('start', event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
           </label>
-          <label className="block text-[11px] font-semibold">
+          <label className="block text-[12px] font-semibold">
             End
             <input type="datetime-local" value={maintenance.end} onChange={event => updateMaintenance('end', event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
           </label>
-          <label className="block text-[11px] font-semibold">
+          <label className="block text-[12px] font-semibold">
             Status
             <select value={maintenance.status} onChange={event => updateMaintenance('status', event.target.value as MaintenanceWindow['status'])} className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary">
               <option value="missing">Missing</option>
@@ -601,27 +604,27 @@ export function PacketScreen({ onNavigate = () => undefined }: {
               <option value="approved">Approved</option>
             </select>
           </label>
-          <label className="block text-[11px] font-semibold">
+          <label className="block text-[12px] font-semibold">
             Timezone
             <input value={maintenance.timezone} onChange={event => updateMaintenance('timezone', event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
           </label>
-          <label className="block text-[11px] font-semibold">
+          <label className="block text-[12px] font-semibold">
             Change owner
             <input value={maintenance.changeOwner} onChange={event => updateMaintenance('changeOwner', event.target.value)} placeholder="team or person" className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
           </label>
-          <label className="block text-[11px] font-semibold">
+          <label className="block text-[12px] font-semibold">
             Approver
             <input value={maintenance.approver} onChange={event => updateMaintenance('approver', event.target.value)} placeholder="change approver" className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
           </label>
-          <label className="block text-[11px] font-semibold">
+          <label className="block text-[12px] font-semibold">
             Rollback owner
             <input value={maintenance.rollbackOwner} onChange={event => updateMaintenance('rollbackOwner', event.target.value)} placeholder="rollback lead" className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
           </label>
-          <label className="block text-[11px] font-semibold">
+          <label className="block text-[12px] font-semibold">
             Comms channel
             <input value={maintenance.commsChannel} onChange={event => updateMaintenance('commsChannel', event.target.value)} placeholder="#platform-changes" className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
           </label>
-          <label className="block text-[11px] font-semibold">
+          <label className="block text-[12px] font-semibold">
             Impacted services
             <input value={maintenance.impactedServices} onChange={event => updateMaintenance('impactedServices', event.target.value)} placeholder="payments-api, shared ingress" className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
           </label>
@@ -632,16 +635,16 @@ export function PacketScreen({ onNavigate = () => undefined }: {
       <div className="rounded-xl overflow-hidden card-shadow">
         <div className="flex items-center justify-between px-5 py-3 border-b">
           <p className="text-[12px] font-semibold">Evidence gates</p>
-          <span className="font-mono text-[11px]">{passed}/{gates.length} passed</span>
+          <span className="font-mono text-[12px]">{passed}/{gates.length} passed</span>
         </div>
         <div className="divide-y">
           {gates.map(g => (<div key={g.id} className="flex items-center gap-3.5 px-5 py-3.5">
               {GATE_ICON[g.status]}
               <div className="flex-1 min-w-0">
                 <p className="text-[12px] font-semibold">{g.label}</p>
-                <p className="text-[11px] mt-0.5 text-muted-foreground">{g.detail}</p>
+                <p className="text-[12px] mt-0.5 text-muted-foreground">{g.detail}</p>
               </div>
-              {g.actionScreen && (<button type="button" onClick={() => onNavigate(g.actionScreen!)} aria-label={`${g.actionLabel ?? 'Open'} ${g.label}`} className="shrink-0 rounded border border-border bg-card px-2 py-1 text-[10px] font-semibold text-primary transition-colors hover:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+              {g.actionScreen && (<button type="button" onClick={() => onNavigate(g.actionScreen!)} aria-label={`${g.actionLabel ?? 'Open'} ${g.label}`} className="shrink-0 rounded border border-border bg-card px-2 py-1 text-[11px] font-semibold text-primary transition-colors hover:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
                 {g.actionLabel ?? 'Open'}
               </button>)}
               <StatusPill variant={g.status} size="xs" showIcon={false}/>
@@ -652,7 +655,7 @@ export function PacketScreen({ onNavigate = () => undefined }: {
       {/* Summary grid */}
       <div className="rounded-xl overflow-hidden card-shadow">
         <div className="px-5 py-3 border-b text-[12px] font-semibold">
-          Summary grid
+          Packet summary
         </div>
         <div tabIndex={0} aria-label="Packet summary table" className="overflow-x-auto focus:outline-none focus:ring-1 focus:ring-primary">
           <table className="w-full">
@@ -662,7 +665,7 @@ export function PacketScreen({ onNavigate = () => undefined }: {
                   <td className="px-5 py-3 text-[12px]">
                     <div className="flex min-w-[220px] items-center justify-between gap-3">
                       <span className={`font-semibold ${row.mono ? 'font-mono' : ''} ${row.tone ?? 'text-foreground'}`}>{row.value}</span>
-                      {row.actionScreen && (<button type="button" onClick={() => onNavigate(row.actionScreen!)} aria-label={`${row.actionLabel ?? 'Open'} ${row.label}`} className="shrink-0 rounded border border-border bg-card px-2 py-1 text-[10px] font-semibold text-primary transition-colors hover:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+                      {row.actionScreen && (<button type="button" onClick={() => onNavigate(row.actionScreen!)} aria-label={`${row.actionLabel ?? 'Open'} ${row.label}`} className="shrink-0 rounded border border-border bg-card px-2 py-1 text-[11px] font-semibold text-primary transition-colors hover:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
                         {row.actionLabel ?? 'Open'}
                       </button>)}
                     </div>
@@ -678,7 +681,7 @@ export function PacketScreen({ onNavigate = () => undefined }: {
         <div className="flex items-center justify-between px-5 py-3 border-b">
           <div>
             <p className="text-[12px] font-semibold">Source version mix</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <p className="mt-0.5 text-[12px] text-muted-foreground">
               Packet evidence covers each source EKS version in the mixed fleet.
             </p>
           </div>
@@ -688,7 +691,7 @@ export function PacketScreen({ onNavigate = () => undefined }: {
           <table className="w-full">
             <thead>
               <tr>
-                {['Source', 'Clusters', 'Rows', 'Status', 'Standard end', 'Extended end'].map(h => (<th key={h} className="text-left px-5 py-2.5 text-[11px] font-semibold whitespace-nowrap">
+                {['Source', 'Clusters', 'Rows', 'Status', 'Standard end', 'Extended end'].map(h => (<th key={h} className="text-left px-5 py-2.5 text-[12px] font-semibold whitespace-nowrap">
                   {h}
                 </th>))}
               </tr>
@@ -730,14 +733,14 @@ export function PacketScreen({ onNavigate = () => undefined }: {
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b flex-wrap">
           <div>
             <p className="text-[12px] font-semibold">Export templates</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">Copies formatted text only; no external ticket or page is created.</p>
+            <p className="mt-0.5 text-[12px] text-muted-foreground">Copies formatted text only; no external ticket or page is created.</p>
           </div>
           <StatusPill variant="info" size="xs" label="Local copy"/>
         </div>
         <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-4">
           {exportTargets.map(target => (<div key={target.id} className="rounded-lg border border-border bg-card p-3">
             <p className="text-[12px] font-semibold">{target.label}</p>
-            <p className="mt-1 min-h-8 text-[11px] leading-relaxed text-muted-foreground">{target.title.replace('Copy ', '')} template for review handoff.</p>
+            <p className="mt-1 min-h-8 text-[12px] leading-relaxed text-muted-foreground">{target.title.replace('Copy ', '')} template for review handoff.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <CopyButton text={target.text} label={target.title} size="sm"/>
               <DownloadButton text={target.text} filename={safeArtifactName(`eks-${target.id}-handoff`, 'md')} label="Download" size="sm"/>
@@ -752,10 +755,10 @@ export function PacketScreen({ onNavigate = () => undefined }: {
           <p className="text-[12px] font-semibold">Copyable change packet</p>
           <CopyButton text={packet} label="Copy markdown" size="sm"/>
         </div>
-        <pre tabIndex={0} className="p-5 text-[11px] font-mono whitespace-pre overflow-x-auto max-h-96 focus:outline-none focus:ring-1 focus:ring-primary">
+        <pre tabIndex={0} className="p-5 text-[12px] font-mono whitespace-pre overflow-x-auto max-h-96 focus:outline-none focus:ring-1 focus:ring-primary">
           {packet}
         </pre>
-        <div className="px-5 py-3 border-t flex items-center gap-2 text-[11px] bg-muted text-muted-foreground">
+        <div className="px-5 py-3 border-t flex items-center gap-2 text-[12px] bg-muted text-muted-foreground">
           <ExternalLink size={11}/>
           Paste into Confluence, Jira, GitHub PR description, or ServiceNow change record
         </div>

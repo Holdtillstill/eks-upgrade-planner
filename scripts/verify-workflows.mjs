@@ -87,6 +87,9 @@ assertAll(
   staticDeploy,
   [
     "permissions:\n  contents: read\n  id-token: write",
+    "push:\n    branches:\n      - main\n    paths:",
+    "workflow_dispatch:",
+    "group: static-production",
     "AWS_ROLE_TO_ASSUME",
     "CLOUDFRONT_DISTRIBUTION_ID",
     "STATIC_SITE_BUCKET",

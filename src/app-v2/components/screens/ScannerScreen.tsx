@@ -121,7 +121,7 @@ function FindingCard({ f, targetVersion }: {
         <span className={`text-[12px] font-semibold flex-1 ${cfg.tone}`}>
           {cfg.label}: {f.kind}
         </span>
-        <span className={`font-mono text-[10px] ${cfg.tone}`}>
+        <span className={`font-mono text-[11px] ${cfg.tone}`}>
           line {f.lineNumber}
         </span>
       </div>
@@ -134,8 +134,8 @@ function FindingCard({ f, targetVersion }: {
             { label: 'Replacement', val: f.replacement, mono: true, tone: 'text-primary', span: true },
             { label: 'Target impact', val: blocksTarget ? `Blocks EKS ${targetVersion}` : `Review before EKS ${targetVersion}`, mono: false, tone: blocksTarget ? 'text-danger' : 'text-warning', span: true },
         ].map(({ label, val, mono, tone, span }) => (<div key={label} className={span ? 'col-span-2' : ''}>
-              <p className="text-[10px] font-semibold uppercase tracking-wider mb-0.5 text-muted-foreground">{label}</p>
-              <p className={`text-[11px] font-medium ${mono ? 'font-mono' : ''} ${tone}`}>{val}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider mb-0.5 text-muted-foreground">{label}</p>
+              <p className={`text-[12px] font-medium ${mono ? 'font-mono' : ''} ${tone}`}>{val}</p>
             </div>))}
         </div>
 
@@ -143,17 +143,17 @@ function FindingCard({ f, targetVersion }: {
         <div className="rounded-lg overflow-hidden border border-border-solid">
           <div className="flex items-center gap-2 px-3 py-1.5 bg-muted border-b border-border">
             <FileCode size={11} className="text-muted-foreground"/>
-            <span className="font-mono text-[10px] text-muted-foreground">
+            <span className="font-mono text-[11px] text-muted-foreground">
               manifest.yaml:{f.lineNumber}
             </span>
           </div>
-          <pre tabIndex={0} className="px-3 py-2.5 text-[11px] font-mono overflow-x-auto focus:outline-none focus:ring-1 focus:ring-primary">
+          <pre tabIndex={0} className="px-3 py-2.5 text-[12px] font-mono overflow-x-auto focus:outline-none focus:ring-1 focus:ring-primary">
             {f.excerpt}
           </pre>
         </div>
 
         <div className="flex items-center justify-between">
-          <a href={f.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:opacity-70 transition-opacity">
+          <a href={f.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-[12px] font-semibold text-primary hover:opacity-70 transition-opacity">
             <ExternalLink size={11}/>
             {f.sourceLabel}
           </a>
@@ -224,16 +224,16 @@ export function ScannerScreen() {
       <div className="flex items-center justify-between mb-4 shrink-0 flex-wrap gap-3">
         <div>
           <h2 className="text-[13px] font-semibold">Manifest scanner</h2>
-          <p className="text-[11px] mt-0.5 text-muted-foreground">
+          <p className="text-[12px] mt-0.5 text-muted-foreground">
             Run here: paste Kubernetes manifests and click Scan manifest, or import kubent/Pluto output. {DEPRECATED_API_RULES.length} selected rules · target EKS {targetVersion} · local only
           </p>
-          <p className="text-[11px] mt-0.5 text-muted-foreground max-w-3xl">
+          <p className="text-[12px] mt-0.5 text-muted-foreground max-w-3xl">
             The newest removal in this rule set is Kubernetes 1.32, so a running cluster on a supported EKS version no longer serves these APIs. The paste scan is most useful for old manifests and charts in repositories. For a live cluster, use EKS upgrade insights or kubent below.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
             <StatusPill variant={overallVariant} label={pillLabel} size="sm"/>
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="font-mono text-[12px] text-muted-foreground">
               {lineCount} lines
             </span>
           </div>
@@ -246,7 +246,7 @@ export function ScannerScreen() {
             { label: 'Active target', value: `EKS ${coverage.targetVersion}` },
             { label: 'Data checked', value: dataCheckedDate },
         ].map(item => (<div key={item.label} className="rounded-lg border border-border bg-card px-3 py-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{item.label}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{item.label}</p>
           <p className="mt-0.5 text-[12px] font-semibold font-mono">{item.value}</p>
         </div>))}
       </div>
@@ -254,22 +254,22 @@ export function ScannerScreen() {
         <div className="rounded-xl border border-border bg-card">
           <div className="border-b border-border px-4 py-2.5">
             <p className="text-[12px] font-semibold">Live scanner handoff</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">Use these outside the browser when you need cluster or repository-wide evidence.</p>
+            <p className="mt-0.5 text-[12px] text-muted-foreground">Use these outside the browser when you need cluster or repository-wide evidence.</p>
           </div>
           <div className="divide-y divide-border">
             {EXTERNAL_SCANNER_COMMANDS.map(item => {
                 const command = item.command.replace('{target}', targetVersion);
                 return (<div key={item.label} className="flex items-center gap-3 px-4 py-2">
-                  <span className="w-16 shrink-0 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{item.label}</span>
-                  <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground">{command}</code>
+                  <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{item.label}</span>
+                  <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground">{command}</code>
                   <CopyButton text={command} size="sm"/>
                 </div>);
             })}
           </div>
           <div className="border-t border-border p-3">
-            <label className="block text-[11px] font-semibold text-foreground">
+            <label className="block text-[12px] font-semibold text-foreground">
               Import kubent / Pluto output
-              <textarea value={externalImportText} onChange={event => setExternalImportText(event.target.value)} placeholder="Paste kubent JSON, Pluto JSON, or scanner table output here..." className="mt-1 h-24 w-full resize-none rounded-lg border border-border bg-muted px-3 py-2 font-mono text-[11px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
+              <textarea value={externalImportText} onChange={event => setExternalImportText(event.target.value)} placeholder="Paste kubent JSON, Pluto JSON, or scanner table output here..." className="mt-1 h-24 w-full resize-none rounded-lg border border-border bg-muted px-3 py-2 font-mono text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"/>
             </label>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button onClick={importExternalScannerOutput} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90">
@@ -281,11 +281,11 @@ export function ScannerScreen() {
                 Import file
                 <input type="file" accept=".json,.txt,.log,application/json,text/*" className="sr-only" onChange={event => importExternalScannerFile(event.target.files?.[0])}/>
               </label>
-              {externalImportResult && (<span className="text-[11px] text-muted-foreground">
+              {externalImportResult && (<span className="text-[12px] text-muted-foreground">
                 {externalImportResult.evidence.findings.length} finding{externalImportResult.evidence.findings.length !== 1 ? 's' : ''} from {externalImportResult.sourceType.replace('_', ' ')}
               </span>)}
             </div>
-            {externalImportResult?.warnings.length ? (<ul className="mt-2 space-y-0.5 text-[11px] text-warning">
+            {externalImportResult?.warnings.length ? (<ul className="mt-2 space-y-0.5 text-[12px] text-warning">
               {externalImportResult.warnings.map(warning => <li key={warning}>{warning}</li>)}
             </ul>) : null}
           </div>
@@ -294,12 +294,12 @@ export function ScannerScreen() {
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
             <div>
               <p className="text-[12px] font-semibold">Target-impact rule library</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{blockingRules.length} of these APIs are already removed at EKS {targetVersion}; static local matching only.</p>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">{blockingRules.length} of these APIs are already removed at EKS {targetVersion}; static local matching only.</p>
             </div>
             <StatusPill variant="info" label={`${DEPRECATED_API_RULES.length} rules`} size="xs"/>
           </div>
           <div tabIndex={0} aria-label="Scanner rule library" className="max-h-36 overflow-auto focus:outline-none focus:ring-1 focus:ring-primary">
-            <table className="w-full text-[11px]">
+            <table className="w-full text-[12px]">
               <thead>
                 <tr>
                   {['API', 'Kind', 'Removed', 'Impact'].map(header => <th key={header} className="sticky top-0 bg-muted px-3 py-1.5 text-left font-semibold">{header}</th>)}
@@ -320,7 +320,7 @@ export function ScannerScreen() {
           </div>
         </div>
       </div>
-      {evidenceStale && (<div className="mb-4 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-[11px] text-foreground">
+      {evidenceStale && (<div className="mb-4 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-[12px] text-foreground">
         <span className="font-semibold text-warning">Re-scan required.</span>{' '}
         This evidence was captured for EKS {evidence.targetVersion ?? 'unknown'} with {evidence.ruleCount || 'unknown'} rules; the active target is EKS {targetVersion} with {coverage.ruleCount} rules.
       </div>)}
@@ -334,10 +334,10 @@ export function ScannerScreen() {
             <div className="flex items-center gap-2">
               <FileCode size={13} className="text-muted-foreground"/>
               <span className="text-[12px] font-semibold">manifest.yaml</span>
-              <span className="font-mono text-[10px] text-muted-foreground">{lineCount} lines</span>
+              <span className="font-mono text-[11px] text-muted-foreground">{lineCount} lines</span>
             </div>
             <div className="flex items-center gap-3">
-              <button onClick={loadExample} className="text-[11px] font-medium text-primary transition-opacity hover:opacity-70">
+              <button onClick={loadExample} className="text-[12px] font-medium text-primary transition-opacity hover:opacity-70">
                 Load example
               </button>
               <button onClick={clearManifest} className="text-muted-foreground transition-colors hover:text-danger" aria-label="Clear manifest" title="Clear manifest">
@@ -359,7 +359,7 @@ export function ScannerScreen() {
               <Play size={12}/>
               Scan manifest
             </button>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-[12px] text-muted-foreground">
               {evidenceStale ? `Stale scan - re-scan for EKS ${targetVersion}` : scannerEvidenceSummary(evidence)}
             </span>
           </div>
@@ -370,11 +370,11 @@ export function ScannerScreen() {
           <div className="flex items-center justify-between px-4 py-3 shrink-0 border-b border-border bg-muted">
             <div className="flex items-center gap-2.5">
               <span className="text-[12px] font-semibold">Findings</span>
-              <span className="font-mono text-[10px]">
+              <span className="font-mono text-[11px]">
                 {evidence.status === 'not_scanned' ? 'not scanned' : scannerEvidenceMeta(evidence)}
               </span>
             </div>
-            <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+            <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
               <DownloadButton text={JSON.stringify(evidence, null, 2)} filename={safeArtifactName('eks-scanner-evidence', 'json')} label="Evidence JSON" mimeType="application/json;charset=utf-8" size="sm"/>
               {[{ tone: 'bg-danger', l: 'removed' }, { tone: 'bg-warning', l: 'deprecated' }].map(({ tone, l }) => (<span key={l} className="flex items-center gap-1">
                   <span className={`w-2 h-2 rounded-full ${tone}`}/>{l}
@@ -390,7 +390,7 @@ export function ScannerScreen() {
                 <p className="text-[13px] font-semibold mb-1">
                   Paste a manifest and scan
                 </p>
-                <p className="text-[11px] max-w-[220px] text-muted-foreground">
+                <p className="text-[12px] max-w-[220px] text-muted-foreground">
                   Checks selected deprecated and removed Kubernetes APIs. Not a full cluster scanner.
                 </p>
               </div>) : evidence.status === 'empty_input' ? (<div className="flex flex-col items-center justify-center h-full text-center py-16">
@@ -400,7 +400,7 @@ export function ScannerScreen() {
                 <p className="text-[13px] font-semibold mb-1">
                   Empty manifest - no evidence captured
                 </p>
-                <p className="text-[11px] max-w-[260px] text-muted-foreground">
+                <p className="text-[12px] max-w-[260px] text-muted-foreground">
                   Paste a non-empty manifest before this gate can be used as approval evidence.
                 </p>
               </div>) : evidence.status === 'scan_error' ? (<div className="flex flex-col items-center justify-center h-full text-center py-16">
@@ -410,7 +410,7 @@ export function ScannerScreen() {
                 <p className="text-[13px] font-semibold mb-1">
                   Scan failed
                 </p>
-                <p className="text-[11px] max-w-[260px] text-muted-foreground">
+                <p className="text-[12px] max-w-[260px] text-muted-foreground">
                   {evidence.errorMessage ?? 'The manifest could not be scanned.'}
                 </p>
               </div>) : findings.length === 0 ? (<div className="flex flex-col items-center justify-center h-full text-center py-16">
@@ -420,15 +420,15 @@ export function ScannerScreen() {
                 <p className="text-[13px] font-semibold mb-1">
                   No deprecated API matches detected
                 </p>
-                <p className="text-[11px] max-w-[220px] text-muted-foreground">
+                <p className="text-[12px] max-w-[220px] text-muted-foreground">
                   Clean result for this non-empty manifest and the scanner's selected rule set.
                 </p>
               </div>) : (<>
-                <p className="text-[11px] px-1 text-muted-foreground">
+                <p className="text-[12px] px-1 text-muted-foreground">
                   {findings.length} finding{findings.length !== 1 ? 's' : ''} · local rules · static analysis only{evidenceStale ? ' · stale target metadata' : ''}
                 </p>
                 {findings.map(f => <FindingCard key={f.id} f={f} targetVersion={targetVersion}/>)}
-                <div className="rounded-lg p-3 text-[11px] bg-muted border border-border">
+                <div className="rounded-lg p-3 text-[12px] bg-muted border border-border">
                   <span className="font-semibold">Scope: </span>
                   Selected local rules, no manifest upload. Source:{' '}
                   <a href="https://kubernetes.io/docs/reference/using-api/deprecation-guide/" target="_blank" rel="noreferrer" className="text-primary hover:underline">

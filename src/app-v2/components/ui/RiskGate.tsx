@@ -24,11 +24,11 @@ export function GateRow({ label, status, detail, actionLabel, onAction }: RiskGa
     return (<div className="flex items-center gap-3 py-2 border-b last:border-0">
       <Icon size={14} className={tone}/>
       <span className="flex-1 text-[12px] text-foreground">{label}</span>
-      {detail && (<span className="text-[11px] hidden sm:block text-muted-foreground">{detail}</span>)}
-      {onAction && (<button type="button" onClick={onAction} aria-label={`${actionLabel ?? 'Open'} ${label}`} className="rounded border border-border bg-card px-2 py-1 text-[10px] font-semibold text-primary transition-colors hover:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+      {detail && (<span className="text-[12px] hidden sm:block text-muted-foreground">{detail}</span>)}
+      {onAction && (<button type="button" onClick={onAction} aria-label={`${actionLabel ?? 'Open'} ${label}`} className="rounded border border-border bg-card px-2 py-1 text-[11px] font-semibold text-primary transition-colors hover:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
         {actionLabel ?? 'Open'}
       </button>)}
-      <span className={`text-[10px] font-semibold shrink-0 ${tone}`}>{statusLabel}</span>
+      <span className={`text-[11px] font-semibold shrink-0 ${tone}`}>{statusLabel}</span>
     </div>);
 }
 /* Card variant for individual gate display */
@@ -37,9 +37,9 @@ export function RiskGate({ label, status, detail }: RiskGateProps) {
     return (<div className={`flex items-start gap-2.5 rounded-lg p-3 border ${card}`}>
       <Icon size={14}/>
       <div className="flex-1 min-w-0">
-        <p className="text-[11px] font-semibold">{label}</p>
-        {detail && <p className="text-[11px] mt-0.5 opacity-80">{detail}</p>}
+        <p className="text-[12px] font-semibold">{label}</p>
+        {detail && <p className="text-[12px] mt-0.5 opacity-80">{detail}</p>}
       </div>
-      <span className="text-[10px] font-bold shrink-0">{statusLabel}</span>
+      <span className="text-[11px] font-bold shrink-0">{statusLabel}</span>
     </div>);
 }

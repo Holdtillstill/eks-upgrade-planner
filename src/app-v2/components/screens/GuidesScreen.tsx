@@ -177,15 +177,15 @@ function MdBody({ raw }: {
             ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>,
             li: ({ children }) => <li className="pl-1">{children}</li>,
             table: ({ children }) => <div tabIndex={0} aria-label="Markdown table" className="overflow-x-auto focus:outline-none focus:ring-1 focus:ring-primary"><table className="w-full rounded-xl overflow-hidden">{children}</table></div>,
-            th: ({ children }) => <th className="text-left px-4 py-2 text-[11px] font-semibold">{children}</th>,
-            td: ({ children }) => <td className="px-4 py-2 font-mono text-[11px]">{children}</td>,
+            th: ({ children }) => <th className="text-left px-4 py-2 text-[12px] font-semibold">{children}</th>,
+            td: ({ children }) => <td className="px-4 py-2 font-mono text-[12px]">{children}</td>,
             code: ({ children, className }) => className
                 ? <code className="font-mono">{children}</code>
-                : <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">{children}</code>,
+                : <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">{children}</code>,
             pre: ({ children }) => {
                 const text = textFromReactNode(children).replace(/\n$/, '');
                 return (<div className="relative">
-                  <pre tabIndex={0} className="rounded-xl p-4 text-[11px] font-mono overflow-x-auto focus:outline-none focus:ring-1 focus:ring-primary">
+                  <pre tabIndex={0} className="rounded-xl p-4 text-[12px] font-mono overflow-x-auto focus:outline-none focus:ring-1 focus:ring-primary">
                     {children}
                   </pre>
                   <div className="absolute top-2.5 right-2.5"><CopyButton text={text} size="sm"/></div>
@@ -217,7 +217,7 @@ export function GuidesScreen() {
       {/* Index */}
       <div className="max-h-56 w-full shrink-0 overflow-y-auto border-b border-border bg-card lg:max-h-none lg:w-[196px] lg:border-b-0 lg:border-r">
         <div className="px-4 py-3 border-b bg-muted">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Versions</p>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Versions</p>
         </div>
         {[...EKS_VERSIONS].reverse().map(v => {
             const isSel = v.version === sel;
@@ -241,13 +241,13 @@ export function GuidesScreen() {
             <div className="px-6 py-5">
               <div className="flex items-start justify-between gap-4 mb-4 flex-wrap">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest mb-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-widest mb-1">
                     Lifecycle brief
                   </p>
                   <h1 className="font-mono font-bold">EKS {sel}</h1>
                   <div className="flex items-center gap-2.5 mt-2 flex-wrap">
                     {vd && <StatusPill variant={vd.status} size="sm" label={STATUS_LABEL[vd.status]}/>}
-                    {guide && (<span className="text-[11px]">
+                    {guide && (<span className="text-[12px]">
                         Suggested target:{' '}
                         <span className="font-mono font-semibold text-primary">
                           EKS {guide.suggestedTarget}
@@ -263,7 +263,7 @@ export function GuidesScreen() {
                 { label: 'Standard support ends', value: vd.standardEnd, warn: vd.status === 'extended' || vd.status === 'eol' },
                 { label: 'Extended support ends', value: vd.extendedEnd, warn: false },
             ].map(({ label, value, warn }) => (<div key={label}>
-                      <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</p>
+                      <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</p>
                       <p className={`font-mono text-[13px] font-semibold mt-0.5 ${warn ? 'text-warning' : 'text-foreground'}`}>
                         {value}
                       </p>

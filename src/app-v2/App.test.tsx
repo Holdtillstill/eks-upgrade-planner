@@ -19,7 +19,7 @@ describe('V2 app shell', () => {
   it('renders overview workspace import/export controls', async () => {
     renderRoute('/app');
 
-    expect(await screen.findByRole('button', { name: 'Copy workspace' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Export' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument();
   });
 });
