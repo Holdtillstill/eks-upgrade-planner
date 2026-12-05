@@ -222,7 +222,7 @@ export function LifecycleScreen() {
                 </div>
               </button>
               <div className="border-t border-border/70 px-4 py-2">
-                <a href={reference.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary transition-opacity hover:opacity-70" aria-label={reference.title} title={reference.title}>
+                <a href={reference.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary transition-opacity hover:opacity-70" title={reference.title}>
                   {reference.label}
                   <ExternalLink size={11}/>
                 </a>
@@ -285,7 +285,7 @@ export function LifecycleScreen() {
                       </div>) : (<span className="text-[11px] text-muted-foreground">—</span>)}
                     </td>
                     <td className="px-5 py-3">
-                      <a href={reference.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary transition-opacity hover:opacity-70" onClick={e => e.stopPropagation()} aria-label={reference.title} title={reference.title}>
+                      <a href={reference.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary transition-opacity hover:opacity-70" onClick={e => e.stopPropagation()} title={reference.title}>
                         {reference.label}
                         <ExternalLink size={11}/>
                       </a>
