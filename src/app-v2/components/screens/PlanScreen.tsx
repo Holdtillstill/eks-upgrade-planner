@@ -9,6 +9,7 @@ import { ALL_EKS_VERSIONS, highestTargetVersion, readPlannerState, totalClusters
 import { readStoredScannerEvidence, scannerEvidenceIsStale, scannerEvidenceSummary, scannerSummary, type ScannerEvidence } from '../../../lib/scanner-state';
 import { EXECUTION_STATUS_OPTIONS, NODE_MODEL_STORAGE_KEY, executionHistoryMarkdown, executionMarkdown, executionProgress, executionStatusLabel, executionStatusVariant, readExecutionState, updateExecutionStep, writeExecutionState, type ExecutionState, type ExecutionStep, type ExecutionStepStatus } from '../../../lib/execution-state';
 import { dataFreshness } from '../../../data/versions';
+import { PLANNING_DEFAULTS } from '../../../data/planning';
 type PlanMode = 'fleet' | 'single';
 const ALL_VERSIONS = ALL_EKS_VERSIONS;
 const NODE_MODELS = {
@@ -314,8 +315,8 @@ function FleetPlan({ onNavigate }: {
     </div>);
 }
 function SinglePlan() {
-    const [from, setFrom] = useState('1.31');
-    const [to, setTo] = useState('1.35');
+    const [from, setFrom] = useState(PLANNING_DEFAULTS.baseline);
+    const [to, setTo] = useState(PLANNING_DEFAULTS.target);
     const [cl, setCl] = useState(5);
     const [delay, setDelay] = useState(4);
     const fromIdx = ALL_VERSIONS.indexOf(from);

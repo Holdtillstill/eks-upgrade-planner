@@ -1,5 +1,6 @@
 import { eksVersions as canonicalEksVersions } from '../../data/versions';
 import { deprecations } from '../../data/deprecations';
+import { PLANNING_DEFAULTS, supportedVersionAt } from '../../data/planning';
 
 export type SupportStatus = 'standard' | 'extended' | 'eol' | 'upcoming' | 'latest';
 
@@ -188,9 +189,9 @@ export function calculateFleetExtendedSupportFees(rows: { from: string; clusters
 }
 
 export const FLEET_ROWS: FleetRow[] = [
-  { id: '1', name: 'prod-payments', fromVersion: '1.31', toVersion: '1.35', clusters: 5, environment: 'prod' },
-  { id: '2', name: 'shared-platform', fromVersion: '1.30', toVersion: '1.35', clusters: 3, environment: 'prod' },
-  { id: '3', name: 'dev-sandboxes', fromVersion: '1.33', toVersion: '1.35', clusters: 4, environment: 'dev' },
+  { id: '1', name: 'prod-payments', fromVersion: supportedVersionAt(PLANNING_DEFAULTS, 0), toVersion: PLANNING_DEFAULTS.target, clusters: 5, environment: 'prod' },
+  { id: '2', name: 'shared-platform', fromVersion: supportedVersionAt(PLANNING_DEFAULTS, 1), toVersion: PLANNING_DEFAULTS.target, clusters: 3, environment: 'prod' },
+  { id: '3', name: 'dev-sandboxes', fromVersion: supportedVersionAt(PLANNING_DEFAULTS, 3), toVersion: PLANNING_DEFAULTS.target, clusters: 4, environment: 'dev' },
 ];
 
 export const ADDONS: Addon[] = [
@@ -200,7 +201,7 @@ export const ADDONS: Addon[] = [
     publisher: 'AWS',
     managedByEks: true,
     minEksVersion: '1.29',
-    maxTestedVersion: '1.36',
+    maxTestedVersion: PLANNING_DEFAULTS.latest,
     checkCommand: 'kubectl describe daemonset aws-node -n kube-system | grep Image',
     validationChecklist: [
       'Check VPC CNI version ≥ v1.18.3 for EKS 1.31+',
@@ -211,7 +212,7 @@ export const ADDONS: Addon[] = [
     whyItMatters: 'VPC CNI manages pod networking and IP allocation. An incompatible version can cause pod scheduling failures or network partitions during rolling upgrades.',
     sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/managing-vpc-cni.html',
     gates: [
-      { label: 'Version compatible with EKS 1.35', status: 'passed' },
+      { label: `Version compatible with EKS ${PLANNING_DEFAULTS.target}`, status: 'passed' },
       { label: 'No pending IPAMD restarts', status: 'warning' },
       { label: 'Warm pool sizing reviewed', status: 'passed' },
     ],
@@ -222,7 +223,7 @@ export const ADDONS: Addon[] = [
     publisher: 'AWS',
     managedByEks: true,
     minEksVersion: '1.29',
-    maxTestedVersion: '1.36',
+    maxTestedVersion: PLANNING_DEFAULTS.latest,
     checkCommand: 'kubectl get deployment coredns -n kube-system -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
       'Check CoreDNS version ≥ v1.11.3 for EKS 1.31+',
@@ -233,7 +234,7 @@ export const ADDONS: Addon[] = [
     whyItMatters: 'CoreDNS is the cluster DNS provider. Incompatible versions cause service discovery failures affecting all in-cluster communication.',
     sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/managing-coredns.html',
     gates: [
-      { label: 'Version meets EKS 1.35 minimum', status: 'passed' },
+      { label: `Version meets EKS ${PLANNING_DEFAULTS.target} minimum`, status: 'passed' },
       { label: 'Replica count ≥ 2 for HA', status: 'passed' },
       { label: 'Custom ConfigMap reviewed', status: 'blocked' },
     ],
@@ -244,7 +245,7 @@ export const ADDONS: Addon[] = [
     publisher: 'AWS',
     managedByEks: true,
     minEksVersion: '1.29',
-    maxTestedVersion: '1.36',
+    maxTestedVersion: PLANNING_DEFAULTS.latest,
     checkCommand: 'kubectl get ds kube-proxy -n kube-system -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
       'Verify kube-proxy version matches cluster minor version',
@@ -265,7 +266,7 @@ export const ADDONS: Addon[] = [
     publisher: 'AWS',
     managedByEks: true,
     minEksVersion: '1.29',
-    maxTestedVersion: '1.36',
+    maxTestedVersion: PLANNING_DEFAULTS.latest,
     checkCommand: 'kubectl get deployment ebs-csi-controller -n kube-system -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
       'Check ebs-csi-driver version ≥ v1.35.0 for EKS 1.31+',
@@ -299,7 +300,7 @@ export const ADDONS: Addon[] = [
     gates: [
       { label: 'CRD version matches controller', status: 'passed' },
       { label: 'Webhook cert not expiring within 30d', status: 'passed' },
-      { label: 'EKS 1.35 tested and supported', status: 'warning' },
+      { label: `EKS ${PLANNING_DEFAULTS.target} tested and supported`, status: 'warning' },
     ],
   },
   {
@@ -308,10 +309,10 @@ export const ADDONS: Addon[] = [
     publisher: 'AWS',
     managedByEks: false,
     minEksVersion: '1.29',
-    maxTestedVersion: '1.35',
+    maxTestedVersion: '1.37',
     checkCommand: 'kubectl get deployment karpenter -n kube-system -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
-      'Verify Karpenter version ≥ v1.0.0 (v1 API GA)',
+      'Match Karpenter to the target: v1.9+ for EKS 1.35, v1.13+ for 1.36, v1.15.x for 1.37',
       'Check NodePool and EC2NodeClass CRDs are installed',
       'Confirm IAM role permissions for EC2 fleet provisioning',
       'Test scale-out event with a pending pod',
@@ -330,17 +331,17 @@ export const ADDONS: Addon[] = [
     name: 'cert-manager',
     publisher: 'cert-manager.io',
     managedByEks: false,
-    minEksVersion: '1.27',
-    maxTestedVersion: '1.35',
+    minEksVersion: '1.32',
+    maxTestedVersion: '1.36',
     checkCommand: 'kubectl get deployment cert-manager -n cert-manager -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
-      'Verify cert-manager version ≥ v1.15.0',
+      'Use cert-manager v1.21 (supports Kubernetes 1.33 to 1.36) or v1.20 (1.32 to 1.35)',
       'Check CRD version compatibility: kubectl get crd certificates.cert-manager.io',
       'Validate webhook is healthy',
       'Test Certificate issuance with a dry-run',
     ],
     whyItMatters: 'cert-manager manages TLS certificates for in-cluster services and ingress. Webhook failures block all pod scheduling that depends on admission webhooks.',
-    sourceUrl: 'https://cert-manager.io/docs/',
+    sourceUrl: 'https://cert-manager.io/docs/releases/',
     gates: [
       { label: 'CRDs match controller version', status: 'passed' },
       { label: 'Webhook endpoint reachable', status: 'passed' },
@@ -355,15 +356,17 @@ export const ADDONS: Addon[] = [
     maxTestedVersion: '1.34',
     checkCommand: 'kubectl get deployment ingress-nginx-controller -n ingress-nginx -o jsonpath=\'{.spec.template.spec.containers[0].image}\'',
     validationChecklist: [
-      'Verify ingress-nginx version ≥ v1.11.0',
+      'Project retired in March 2026: no further releases or security fixes',
+      'Plan migration to Gateway API or another maintained Ingress controller',
       'Check IngressClass resource is configured',
       'Test HTTP/HTTPS routing after upgrade',
       'Verify custom nginx config snippets are compatible',
     ],
-    whyItMatters: 'ingress-nginx serves as the HTTP routing layer for web workloads. Incompatible admission webhook versions can block Ingress object creation.',
-    sourceUrl: 'https://kubernetes.github.io/ingress-nginx/',
+    whyItMatters: 'ingress-nginx was retired by Kubernetes SIG Network in March 2026 and no longer receives releases or security fixes. Treat it as a migration item rather than something to re-validate on each EKS upgrade.',
+    sourceUrl: 'https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/',
     gates: [
-      { label: 'EKS 1.35 compatibility not yet tested', status: 'blocked' },
+      { label: `EKS ${PLANNING_DEFAULTS.target} compatibility not yet tested`, status: 'blocked' },
+      { label: 'Upstream project retired (March 2026)', status: 'blocked' },
       { label: 'ValidatingWebhookConfiguration reviewed', status: 'warning' },
     ],
   },

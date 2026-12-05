@@ -30,7 +30,7 @@ const SIZE: Record<NonNullable<StatusPillProps['size']>, string> = {
 };
 export function StatusPill({ variant, label, size = 'sm', showIcon = true, className = '' }: StatusPillProps) {
     const c = CFG[variant];
-    return (<span className={`inline-flex items-center rounded-full border font-medium tracking-tight ${c.tone} ${SIZE[size]} ${className}`}>
+    return (<span className={`inline-flex items-center whitespace-nowrap rounded-full border font-medium tracking-tight ${c.tone} ${SIZE[size]} ${className}`}>
       {showIcon && (<span className={`size-1.5 rounded-full shrink-0 ${c.dot}`}/>)}
       {label ?? c.defaultLabel}
     </span>);

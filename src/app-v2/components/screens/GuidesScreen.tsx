@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeExternalLinks from 'rehype-external-links';
 import remarkGfm from 'remark-gfm';
-import { ADDONS, EKS_VERSIONS, type SupportStatus } from '../../data/eks-data';
+import { ADDONS, EKS_VERSIONS, EXTENDED_SUPPORT_HOURLY_RATE, SUPPORT_HOURS_PER_MONTH, formatDaysUntilIsoDate, type SupportStatus } from '../../data/eks-data';
+import { PLANNING_DEFAULTS } from '../../../data/planning';
 import { StatusPill } from '../ui/StatusPill';
 import { CopyButton } from '../ui/CopyButton';
 import { dataFreshness } from '../../../data/versions';
@@ -37,36 +38,22 @@ function addonValidationMatrix(targetVersion: string) {
     });
     return ['| Add-on | Owner model | Min EKS | Max tested | Target note |', '|--------|-------------|---------|------------|-------------|', ...rows].join('\n');
 }
-const GUIDE: Record<string, {
-    suggestedTarget: string;
-    sections: {
-        title: string;
-        body: string;
-    }[];
-}> = {
-    '1.31': {
-        suggestedTarget: '1.35',
-        sections: [
-            { title: 'Cost risk', body: `EKS 1.31 standard support ended **2025-11-26**. Clusters remaining on EKS 1.31 incur extended support charges of **$0.60 / cluster / hour** (~$438 / cluster / month at 730 hours). For a 5-cluster group, monthly exposure is approximately **$2,190 / month**. Extended coverage continues until **2026-11-26**, after which EKS 1.31 reaches end of life.` },
-            { title: 'Upgrade hops', body: `EKS supports upgrading one minor version at a time. From EKS 1.31 to EKS 1.35:\n\n\`\`\`\nEKS 1.31 → 1.32 → 1.33 → 1.34 → 1.35   (4 hops)\n\`\`\`\n\nEach hop requires:\n1. Control-plane upgrade via EKS console or CLI\n2. Managed node group update to matching AMI\n3. Managed add-on version alignment\n4. Workload validation before next hop` },
-            { title: 'Deprecated API checks', body: `Removed APIs to scan before upgrading to EKS 1.35:\n\n${deprecatedApiTable('1.35')}` },
-            { title: 'Managed add-on checks', body: `Target validation matrix for EKS 1.35:\n\n${addonValidationMatrix('1.35')}\n\n\`\`\`bash\naws eks describe-addon-versions \\\\\n  --kubernetes-version 1.35 \\\\\n  --query 'addons[].{name:addonName,version:addonVersions[0].addonVersion}'\n\`\`\`` },
-            { title: 'Post-upgrade validation', body: `\`\`\`bash\n# Control plane version\nkubectl version --short\n\n# All nodes must match new minor version\nkubectl get nodes -o wide\n\n# System pods healthy\nkubectl get pods -n kube-system\n\n# DNS test\nkubectl run dns-test --rm -it \\\\\n  --image=busybox --restart=Never \\\\\n  -- nslookup kubernetes\n\n# Add-on status\naws eks list-addons --cluster-name <CLUSTER_NAME>\n\`\`\`` },
-            { title: 'Source citations', body: `- [EKS Kubernetes versions](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)\n- [EKS extended support pricing](https://aws.amazon.com/eks/pricing/)\n- [Updating a cluster](https://docs.aws.amazon.com/eks/latest/userguide/update-cluster.html)\n- [Kubernetes API deprecation guide](https://kubernetes.io/docs/reference/using-api/deprecation-guide/)` },
-        ],
-    },
-};
 function compareVersions(a: string, b: string) {
     const [aMajor, aMinor] = a.split('.').map(Number);
     const [bMajor, bMinor] = b.split('.').map(Number);
     return aMajor === bMajor ? aMinor - bMinor : aMajor - bMajor;
 }
 function suggestedTargetFor(version: string) {
-    const sorted = [...EKS_VERSIONS].map(v => v.version).sort(compareVersions);
-    const currentIndex = sorted.indexOf(version);
+    // Suggest at least two minors ahead, and never stop on a version that is
+    // already out of standard support (that would just trade one bill for another).
+    const sorted = [...EKS_VERSIONS].sort((a, b) => compareVersions(a.version, b.version));
+    const currentIndex = sorted.findIndex(v => v.version === version);
     if (currentIndex < 0)
-        return '1.35';
-    return sorted[Math.min(sorted.length - 1, currentIndex + 2)] ?? version;
+        return PLANNING_DEFAULTS.target;
+    const candidate = sorted
+        .slice(Math.min(sorted.length - 1, currentIndex + 2))
+        .find(v => v.status === 'standard' || v.status === 'latest');
+    return candidate?.version ?? sorted.at(-1)?.version ?? version;
 }
 function hopSequence(from: string, to: string) {
     const sorted = [...EKS_VERSIONS].map(v => v.version).sort(compareVersions);
@@ -75,6 +62,22 @@ function hopSequence(from: string, to: string) {
     if (fromIndex < 0 || toIndex < fromIndex)
         return [from, to];
     return sorted.slice(fromIndex, toIndex + 1);
+}
+function costRiskSections(version: string, vd: typeof EKS_VERSIONS[0]) {
+    const monthly = Math.round(EXTENDED_SUPPORT_HOURLY_RATE * SUPPORT_HOURS_PER_MONTH);
+    if (vd.status === 'extended') {
+        return [{
+            title: 'Cost risk',
+            body: `EKS ${version} standard support ended **${vd.standardEnd}**. Clusters remaining on EKS ${version} incur extended support charges of **$${EXTENDED_SUPPORT_HOURLY_RATE.toFixed(2)} / cluster / hour** (~$${monthly} / cluster / month at ${SUPPORT_HOURS_PER_MONTH} hours). For a 5-cluster group, monthly exposure is approximately **$${(monthly * 5).toLocaleString('en-US')} / month**. Extended coverage continues until **${vd.extendedEnd}** (${formatDaysUntilIsoDate(vd.extendedEnd)} left), after which EKS ${version} reaches end of life.`,
+        }];
+    }
+    if (vd.status === 'eol') {
+        return [{
+            title: 'Cost risk',
+            body: `EKS ${version} extended support ended **${vd.extendedEnd}**. AWS no longer patches this version and automatically upgrades remaining clusters to the oldest supported version. Treat every remaining cluster as an urgent retirement or migration item.`,
+        }];
+    }
+    return [];
 }
 function generatedGuide(version: string, vd?: typeof EKS_VERSIONS[0]) {
     if (!vd)
@@ -92,6 +95,7 @@ function generatedGuide(version: string, vd?: typeof EKS_VERSIONS[0]) {
     return {
         suggestedTarget: target,
         sections: [
+            ...costRiskSections(version, vd),
             {
                 title: 'Lifecycle position',
                 body: `EKS ${version} is marked **${STATUS_LABEL[vd.status]}** in the local planning dataset.\n\n- Release date: ${vd.releaseDate}\n- Standard support ends: ${vd.standardEnd}\n- Extended support ends: ${vd.extendedEnd}\n\n${supportRisk}`,
@@ -124,7 +128,7 @@ function generatedGuide(version: string, vd?: typeof EKS_VERSIONS[0]) {
     };
 }
 function guideFor(version: string, vd?: typeof EKS_VERSIONS[0]) {
-    return GUIDE[version] ?? generatedGuide(version, vd);
+    return generatedGuide(version, vd);
 }
 function selectedVersionFromPath() {
     const match = /^\/eks\/(1-\d+)-upgrade-guide/.exec(window.location.pathname);
@@ -184,10 +188,10 @@ function MdBody({ raw }: {
     </div>);
 }
 export function GuidesScreen() {
-    const [sel, setSel] = useState(() => selectedVersionFromPath() ?? '1.31');
+    const [sel, setSel] = useState(() => selectedVersionFromPath() ?? PLANNING_DEFAULTS.baseline);
     useEffect(() => {
         const onPop = () => {
-            setSel(selectedVersionFromPath() ?? '1.31');
+            setSel(selectedVersionFromPath() ?? PLANNING_DEFAULTS.baseline);
         };
         window.addEventListener('popstate', onPop);
         return () => window.removeEventListener('popstate', onPop);

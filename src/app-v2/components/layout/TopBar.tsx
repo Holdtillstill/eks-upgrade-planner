@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { AlertTriangle, ExternalLink, RefreshCw, Menu } from 'lucide-react';
 import { dataFreshness } from '../../../data/versions';
 import { getEksVersion } from '../../data/eks-data';
+import { PLANNING_DEFAULTS } from '../../../data/planning';
 
 interface TopBarProps {
     onMobileMenuToggle?: () => void;
@@ -14,7 +15,8 @@ const snapshotDate = new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
     timeZone: 'UTC',
 }).format(new Date(`${dataFreshness.checkedAt}T00:00:00Z`));
-const baselineVersion = getEksVersion('1.31');
+const baselineVersion = getEksVersion(PLANNING_DEFAULTS.baseline);
+const baselineInExtended = baselineVersion?.status === 'extended';
 
 function Dot() {
     return <span className="w-1.5 h-1.5 rounded-full shrink-0 inline-block bg-warning"/>;
@@ -35,13 +37,13 @@ export function TopBar({ onMobileMenuToggle, controls }: TopBarProps) {
       <div className="hidden sm:flex items-center gap-2">
         <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-warning-border bg-warning-bg text-[11px] font-medium text-warning">
           <Dot />
-          Extended support
+          {baselineInExtended ? 'Extended support' : 'Standard support'}
         </div>
       </div>
 
       <div className="hidden md:flex items-center gap-2 text-[11px] text-chrome-muted">
-        <span>EKS 1.31 extended support ends</span>
-        <span className="font-mono text-chrome-text">{baselineVersion?.extendedEnd ?? 'unknown'}</span>
+        <span>EKS {PLANNING_DEFAULTS.baseline} {baselineInExtended ? 'extended' : 'standard'} support ends</span>
+        <span className="font-mono text-chrome-text">{(baselineInExtended ? baselineVersion?.extendedEnd : baselineVersion?.standardEnd) ?? 'unknown'}</span>
       </div>
 
       <Divider />

@@ -1,4 +1,5 @@
 import { eksVersions } from '../data/versions';
+import { PLANNING_DEFAULTS, supportedVersionAt } from '../data/planning';
 
 export type PlannerFleetRow = {
   id: string;
@@ -43,9 +44,9 @@ export const PACKET_STEPS: { id: PacketStepId; label: string; screen: string }[]
 
 export const DEFAULT_PLANNER_STATE: PlannerState = {
   fleetRows: [
-    { id: '1', name: 'prod-payments', from: '1.31', to: '1.35', clusters: 5 },
-    { id: '2', name: 'shared-platform', from: '1.30', to: '1.35', clusters: 3 },
-    { id: '3', name: 'dev-sandboxes', from: '1.33', to: '1.35', clusters: 4 },
+    { id: '1', name: 'prod-payments', from: supportedVersionAt(PLANNING_DEFAULTS, 0), to: PLANNING_DEFAULTS.target, clusters: 5 },
+    { id: '2', name: 'shared-platform', from: supportedVersionAt(PLANNING_DEFAULTS, 1), to: PLANNING_DEFAULTS.target, clusters: 3 },
+    { id: '3', name: 'dev-sandboxes', from: supportedVersionAt(PLANNING_DEFAULTS, 3), to: PLANNING_DEFAULTS.target, clusters: 4 },
   ],
   delayMonths: 4,
   activeFleetRowId: '1',
@@ -66,8 +67,8 @@ function normalizeFleetRow(value: unknown, index: number): PlannerFleetRow | nul
     return null;
   }
   const row = value as Partial<PlannerFleetRow>;
-  const from = normalizeVersion(row.from, DEFAULT_PLANNER_STATE.fleetRows[index]?.from ?? '1.31');
-  const fallbackTo = DEFAULT_PLANNER_STATE.fleetRows[index]?.to ?? '1.35';
+  const from = normalizeVersion(row.from, DEFAULT_PLANNER_STATE.fleetRows[index]?.from ?? PLANNING_DEFAULTS.baseline);
+  const fallbackTo = DEFAULT_PLANNER_STATE.fleetRows[index]?.to ?? PLANNING_DEFAULTS.target;
   const to = ALL_EKS_VERSIONS.indexOf(normalizeVersion(row.to, fallbackTo)) < ALL_EKS_VERSIONS.indexOf(from)
     ? from
     : normalizeVersion(row.to, fallbackTo);
