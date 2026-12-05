@@ -66,7 +66,7 @@ function FleetMode() {
     const copyText = `EKS Fleet Extended Support Cost Model
 ${'─'.repeat(42)}
 Clusters in extended support : ${extC}
-Rate                          : $${RATE}/cluster/hour
+Rate                          : $${RATE.toFixed(2)}/cluster/hour
 Hours/month                   : ${HRS}
 Monthly fleet fee             : ${fmt(monthly)}
 ${'─'.repeat(42)}
@@ -98,11 +98,11 @@ Generated : ${new Date().toISOString().slice(0, 10)} (local)`;
                   <span className={`font-semibold ${isSel ? sc.tone : 'text-foreground'}`}>{sc.label}</span>
                   <sc.Icon size={14} className={isSel ? sc.tone : 'text-muted-foreground'}/>
                 </div>
-                <p className="text-[10px] mb-3 text-muted-foreground">{sc.sub}</p>
+                <p className="text-[11px] mb-3 text-muted-foreground">{sc.sub}</p>
                 <p className={`text-[20px] font-mono font-bold ${isSel ? sc.tone : 'text-foreground'}`}>
                   {fmt(fee)}
                 </p>
-                <p className="text-[10px] mt-0.5 text-muted-foreground">
+                <p className="text-[11px] mt-0.5 text-muted-foreground">
                   {clusterDayExposureText(scenarioExposure.billableClusterDays, scenarioExposure.unsupportedClusterDays)}
                 </p>
               </button>);
@@ -114,15 +114,15 @@ Generated : ${new Date().toISOString().slice(0, 10)} (local)`;
         <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <div className="rounded-xl overflow-hidden border border-border-solid">
-              <div className="px-4 py-2 border-b text-[10px] font-mono bg-muted text-muted-foreground">
+              <div className="px-4 py-2 border-b text-[11px] font-mono bg-muted text-muted-foreground">
                 extended_support_fee.formula
               </div>
-              <pre tabIndex={0} className="px-4 py-3 text-[11px] font-mono overflow-x-auto focus:outline-none focus:ring-1 focus:ring-primary">
+              <pre tabIndex={0} className="px-4 py-3 text-[12px] font-mono overflow-x-auto focus:outline-none focus:ring-1 focus:ring-primary">
         {`fee = billable cluster-days × 24 hours × rate
 
     = ${clDays}
     × 24
-    × $${RATE}
+    × $${RATE.toFixed(2)}
 
     = ${fmt(total)} in this ${s.months}-month window
 
@@ -157,7 +157,7 @@ past_auto_upgrade = ${unsupportedClDays.toLocaleString()} cluster-days`}
       </Panel>
 
       <Panel title="Fleet cost model — copyable output" action={<CopyButton text={copyText} label="Copy"/>}>
-        <pre tabIndex={0} className="p-5 text-[11px] font-mono overflow-x-auto whitespace-pre focus:outline-none focus:ring-1 focus:ring-primary">
+        <pre tabIndex={0} className="p-5 text-[12px] font-mono overflow-x-auto whitespace-pre focus:outline-none focus:ring-1 focus:ring-primary">
           {copyText}
         </pre>
       </Panel>
@@ -183,7 +183,7 @@ ${'─'.repeat(42)}
 EKS version : ${version}
 Clusters    : ${clusters}
 Delay       : ${months} month${months !== 1 ? 's' : ''}
-Rate        : $${RATE}/cluster/hour
+Rate        : $${RATE.toFixed(2)}/cluster/hour
 Monthly fee today : ${fmt(monthly)}${versionStatus === 'extended' ? '' : ` (${monthlySub})`}
 Billable days : ${exposure.billableDays}${exposure.billableStart ? ` (${exposure.billableStart} to ${exposure.billableEnd})` : ' (none in modeled window)'}
 Days past the AWS auto-upgrade date : ${exposure.unsupportedDays}
@@ -197,7 +197,7 @@ Generated : ${new Date().toISOString().slice(0, 10)}`;
       <Panel title="Release inputs">
         <div className="p-5 grid grid-cols-1 sm:grid-cols-3 gap-5">
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-widest mb-2 text-muted-foreground">
+            <label className="block text-[11px] font-semibold uppercase tracking-widest mb-2 text-muted-foreground">
               EKS version
             </label>
             <select value={version} onChange={e => setVersion(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-[12px] font-mono focus:outline-none">
@@ -205,13 +205,13 @@ Generated : ${new Date().toISOString().slice(0, 10)}`;
             </select>
           </div>
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-widest mb-2 text-muted-foreground">
+            <label className="block text-[11px] font-semibold uppercase tracking-widest mb-2 text-muted-foreground">
               Cluster count
             </label>
             <input type="number" value={clusters} min={1} onChange={e => setClusters(Math.max(1, +e.target.value || 1))} className="w-full rounded-lg border px-3 py-2 text-[12px] font-mono focus:outline-none"/>
           </div>
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-widest mb-2 text-muted-foreground">
+            <label className="block text-[11px] font-semibold uppercase tracking-widest mb-2 text-muted-foreground">
               Delay:{' '}
               <span className="font-mono normal-case tracking-normal text-foreground">
                 {months} month{months !== 1 ? 's' : ''}
@@ -230,7 +230,7 @@ Generated : ${new Date().toISOString().slice(0, 10)}`;
       </div>
 
       <Panel title="Single release cost output" action={<CopyButton text={copyText} label="Copy"/>}>
-        <pre tabIndex={0} className="p-5 text-[11px] font-mono overflow-x-auto whitespace-pre focus:outline-none focus:ring-1 focus:ring-primary">
+        <pre tabIndex={0} className="p-5 text-[12px] font-mono overflow-x-auto whitespace-pre focus:outline-none focus:ring-1 focus:ring-primary">
           {copyText}
         </pre>
       </Panel>
@@ -242,7 +242,7 @@ export function CostScreen() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-[13px] font-semibold">Cost model</h2>
-          <p className="text-[11px] mt-0.5 text-muted-foreground">Extended support billing exposure by scenario</p>
+          <p className="text-[12px] mt-0.5 text-muted-foreground">Extended support billing exposure by scenario</p>
         </div>
         <SegmentedControl options={[{ label: 'Fleet aggregate', value: 'fleet' }, { label: 'Single release', value: 'single' }]} value={mode} onChange={setMode}/>
       </div>

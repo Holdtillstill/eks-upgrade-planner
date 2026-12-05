@@ -113,11 +113,11 @@ export default function App({ workspaceControls }: {
 
         {/* Breadcrumb / page title */}
         <nav aria-label="Breadcrumb" className="flex h-[34px] items-center gap-2 px-5 shrink-0 border-b bg-card border-border">
-          <span className="text-[11px] font-semibold text-foreground">
+          <span className="text-[12px] font-semibold text-foreground">
             {SCREEN_LABELS[screen]}
           </span>
           <span className="text-border">/</span>
-          <span className="text-[11px] text-muted-foreground">EKS Upgrade Planner</span>
+          <span className="text-[12px] text-muted-foreground">EKS Upgrade Planner</span>
         </nav>
 
         {/* Main workspace */}
@@ -137,10 +137,10 @@ export default function App({ workspaceControls }: {
 
         {/* Mobile bottom tabs */}
         {isMobileViewport && (<nav aria-label="Mobile navigation" className="flex shrink-0 border-t bg-card border-border">
-          {MOBILE_TABS.map(s => (<button key={s} type="button" onClick={() => navigate(s)} aria-current={screen === s ? 'page' : undefined} className={`flex-1 py-3 text-[11px] font-semibold transition-colors ${screen === s ? 'text-primary' : 'text-muted-foreground'}`}>
+          {MOBILE_TABS.map(s => (<button key={s} type="button" onClick={() => navigate(s)} aria-current={screen === s ? 'page' : undefined} className={`flex-1 py-3 text-[12px] font-semibold transition-colors ${screen === s ? 'text-primary' : 'text-muted-foreground'}`}>
               {SCREEN_LABELS[s]}
             </button>))}
-          <button type="button" onClick={() => setMobileNav(true)} className="flex-1 py-3 text-[11px] font-semibold text-muted-foreground">
+          <button type="button" onClick={() => setMobileNav(true)} className="flex-1 py-3 text-[12px] font-semibold text-muted-foreground">
             More…
           </button>
         </nav>)}

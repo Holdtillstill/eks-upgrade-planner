@@ -31,7 +31,7 @@ export function NavRail({ active, onNavigate, collapsed, onToggleCollapsed }: Na
             <p className="text-[12px] font-semibold leading-none text-chrome-text">
               EKS Planner
             </p>
-            <p className="text-[10px] mt-0.5 leading-none text-chrome-muted">
+            <p className="text-[11px] mt-0.5 leading-none text-chrome-muted">
               Upgrade workspace
             </p>
           </div>)}
