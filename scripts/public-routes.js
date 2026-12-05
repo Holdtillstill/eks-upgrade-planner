@@ -4,11 +4,11 @@ export const socialImagePath = '/social-preview.jpg';
 const enabledFlags = new Set(['1', 'true', 'yes', 'on']);
 
 export const publicEksVersions = [
-  { version: '1.37', releaseDate: '2026-10-01', standardSupportEnd: '2027-12-01', extendedSupportEnd: '2028-12-01', latestPlatform: '1.37-eks-9', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html' },
+  { version: '1.37', releaseDate: '2026-10-01', standardSupportEnd: '2027-12-01', extendedSupportEnd: '2028-12-01', latestPlatform: '1.37-eks-9', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-standard.html#kubernetes-1-37' },
   { version: '1.36', releaseDate: '2026-06-02', standardSupportEnd: '2027-08-02', extendedSupportEnd: '2028-08-02', latestPlatform: '1.36-eks-19', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-standard.html#kubernetes-1-36', releaseUrl: 'https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-eks-distro-kubernetes-version-1-36/' },
   { version: '1.35', releaseDate: '2026-01-27', standardSupportEnd: '2027-03-27', extendedSupportEnd: '2028-03-27', latestPlatform: '1.35-eks-29', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-standard.html#kubernetes-1-35', releaseUrl: 'https://aws.amazon.com/about-aws/whats-new/2026/01/amazon-eks-distro-kubernetes-version-1-35/' },
-  { version: '1.34', releaseDate: '2025-10-02', standardSupportEnd: '2026-12-02', extendedSupportEnd: '2027-12-02', latestPlatform: '1.34-eks-39', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-standard.html#kubernetes-1-34', releaseUrl: 'https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-eks-distro-kubernetes-version-1-34/' },
-  { version: '1.33', releaseDate: '2025-05-29', standardSupportEnd: '2026-07-29', extendedSupportEnd: '2027-07-29', latestPlatform: '1.33-eks-53', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-standard.html#kubernetes-1-33', releaseUrl: 'https://aws.amazon.com/about-aws/whats-new/2025/05/amazon-eks-distro-kubernetes-version-1-33/' },
+  { version: '1.34', releaseDate: '2025-10-02', standardSupportEnd: '2026-12-02', extendedSupportEnd: '2027-12-02', latestPlatform: '1.34-eks-39', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-extended.html#kubernetes-1-34', releaseUrl: 'https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-eks-distro-kubernetes-version-1-34/' },
+  { version: '1.33', releaseDate: '2025-05-29', standardSupportEnd: '2026-07-29', extendedSupportEnd: '2027-07-29', latestPlatform: '1.33-eks-53', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-extended.html#kubernetes-1-33', releaseUrl: 'https://aws.amazon.com/about-aws/whats-new/2025/05/amazon-eks-distro-kubernetes-version-1-33/' },
   { version: '1.32', releaseDate: '2025-01-23', standardSupportEnd: '2026-03-23', extendedSupportEnd: '2027-03-23', latestPlatform: '1.32-eks-60', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-extended.html#kubernetes-1-32', releaseUrl: 'https://aws.amazon.com/about-aws/whats-new/2025/01/amazon-eks-eks-distro-kubernetes-version-1-32/' },
   { version: '1.31', releaseDate: '2024-09-26', standardSupportEnd: '2025-11-26', extendedSupportEnd: '2026-11-26', latestPlatform: '1.31-eks-76', sourceLabel: 'AWS EKS Kubernetes version lifecycle', sourceUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-extended.html#kubernetes-1-31', releaseUrl: 'https://aws.amazon.com/about-aws/whats-new/2024/09/amazon-eks-distro-kubernetes-version-1-31/' },
   { version: '1.30', releaseDate: '2024-05-23', standardSupportEnd: '2025-07-23', extendedSupportEnd: '2026-07-23', latestPlatform: '1.30-eks-76', sourceLabel: 'endoflife.date Amazon EKS lifecycle archive', sourceUrl: 'https://endoflife.date/amazon-eks', notesUrl: 'https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions-extended.html#kubernetes-1-30', releaseUrl: 'https://aws.amazon.com/about-aws/whats-new/2024/05/amazon-eks-distro-kubernetes-version-1-30/' },
@@ -24,7 +24,7 @@ export const publicAddons = [
   { id: 'aws-load-balancer-controller', name: 'AWS Load Balancer Controller', type: 'Platform addon', whyItMatters: 'Ingress/Service reconciliation, webhook certs, and IAM permissions can block workloads after upgrades.', sourceLabel: 'AWS Load Balancer Controller docs', sourceUrl: 'https://kubernetes-sigs.github.io/aws-load-balancer-controller/', checks: ['helm -n kube-system list | grep aws-load-balancer-controller', 'kubectl -n kube-system logs deploy/aws-load-balancer-controller --tail=100'] },
   { id: 'karpenter', name: 'Karpenter', type: 'Platform addon', whyItMatters: 'Node provisioning APIs and disruption settings can change quickly; verify release notes before cluster upgrades.', sourceLabel: 'Karpenter documentation', sourceUrl: 'https://karpenter.sh/docs/', checks: ['kubectl get nodepools,nodeclaims,ec2nodeclasses -A', 'helm -n karpenter list'] },
   { id: 'cert-manager', name: 'cert-manager', type: 'Platform addon', whyItMatters: 'CRDs and admission webhooks must be healthy before and after control-plane upgrades.', sourceLabel: 'cert-manager supported releases', sourceUrl: 'https://cert-manager.io/docs/releases/', checks: ['kubectl get crd | grep cert-manager.io', 'kubectl -n cert-manager get pods'] },
-  { id: 'ingress-nginx', name: 'ingress-nginx', type: 'Platform addon', whyItMatters: 'Ingress API and controller admission webhooks are common upgrade blockers.', sourceLabel: 'ingress-nginx releases', sourceUrl: 'https://github.com/kubernetes/ingress-nginx/releases', checks: ['helm -n ingress-nginx list', 'kubectl -n ingress-nginx get pods -o wide'] },
+  { id: 'ingress-nginx', name: 'ingress-nginx', type: 'Platform addon', whyItMatters: 'Retired upstream in March 2026 with no further releases or security fixes; plan a move to Gateway API or another maintained Ingress controller.', sourceLabel: 'ingress-nginx releases', sourceUrl: 'https://github.com/kubernetes/ingress-nginx/releases', checks: ['helm -n ingress-nginx list', 'kubectl -n ingress-nginx get pods -o wide'] },
   { id: 'argo-cd', name: 'Argo CD', type: 'Platform addon', whyItMatters: 'GitOps controllers surface deprecated APIs and sync failures during upgrades.', sourceLabel: 'Argo CD releases', sourceUrl: 'https://github.com/argoproj/argo-cd/releases', checks: ['argocd app list', 'kubectl -n argocd get pods'] },
   { id: 'kube-prometheus-stack', name: 'kube-prometheus-stack', type: 'Platform addon', whyItMatters: 'CRDs for Prometheus/Alertmanager/Grafana dashboards should be upgraded intentionally.', sourceLabel: 'kube-prometheus-stack chart', sourceUrl: 'https://artifacthub.io/packages/helm/prometheus-community/kube-prometheus-stack', checks: ['helm -n monitoring list', 'kubectl get crd | grep monitoring.coreos.com'] },
 ];
@@ -41,6 +41,12 @@ const stableRoutes = [
   '/eks/addons',
   '/eks/evidence-pack',
 ];
+
+function compareVersions(a, b) {
+  const [aMajor, aMinor] = a.split('.').map(Number);
+  const [bMajor, bMinor] = b.split('.').map(Number);
+  return aMajor === bMajor ? aMinor - bMinor : aMajor - bMajor;
+}
 
 function versionToSlug(version) {
   return version.replace(/\./g, '-');
@@ -84,7 +90,7 @@ function featureSections() {
 }
 
 function versionRoute(version, index) {
-  const target = publicEksVersions.find((candidate) => candidate.version > version.version) ?? latestVersion;
+  const target = publicEksVersions.find((candidate) => compareVersions(candidate.version, version.version) > 0) ?? latestVersion;
   return route({
     path: versionGuidePath(version.version),
     priority: index < 6 ? '0.8' : '0.7',
