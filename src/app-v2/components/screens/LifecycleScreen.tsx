@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { EKS_VERSIONS, type EksVersion, type SupportStatus } from '../../data/eks-data';
+import { daysUntilIsoDate, EKS_VERSIONS, type EksVersion, type SupportStatus } from '../../data/eks-data';
 import { StatusPill } from '../ui/StatusPill';
 import { readPlannerState, type PlannerFleetRow } from '../../../lib/planner-state';
 import { dataFreshness } from '../../../data/versions';
@@ -60,7 +60,7 @@ function fleetTargetSummary(scopeByVersion: Map<string, FleetScope>) {
     .join(' / ');
 }
 function daysUntil(d: string) {
-    const diff = Math.round((new Date(d).getTime() - Date.now()) / 86400000);
+    const diff = daysUntilIsoDate(d);
     if (diff < 0)
         return `${Math.abs(diff)}d ago`;
     if (diff === 0)

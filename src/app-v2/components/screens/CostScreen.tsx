@@ -3,7 +3,7 @@ import { ExternalLink, TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { MetricTile } from '../ui/MetricTile';
 import { CopyButton } from '../ui/CopyButton';
-import { calculateExtendedSupportFees, calculateFleetExtendedSupportFees, EKS_VERSIONS, EXTENDED_SUPPORT_HOURLY_RATE, formatDaysUntilIsoDate, nearestEksDeadline, SUPPORT_HOURS_PER_MONTH } from '../../data/eks-data';
+import { calculateExtendedSupportFees, calculateFleetExtendedSupportFees, EKS_VERSIONS, EXTENDED_SUPPORT_HOURLY_RATE, EXTENDED_SUPPORT_PREMIUM_HOURLY_RATE, formatDaysUntilIsoDate, nearestEksDeadline, SUPPORT_HOURS_PER_MONTH } from '../../data/eks-data';
 import { readPlannerState, totalClusters, updatePlannerState, type CostScenarioId } from '../../../lib/planner-state';
 import { PLANNING_DEFAULTS } from '../../../data/planning';
 type CostMode = 'fleet' | 'single';
@@ -14,7 +14,7 @@ function clusterDayExposureText(billableClusterDays: number, unsupportedClusterD
     const billable = billableClusterDays.toLocaleString();
     const unsupported = unsupportedClusterDays.toLocaleString();
     return unsupportedClusterDays > 0
-        ? `${billable} billable; ${unsupported} after EOL`
+        ? `${billable} billable; ${unsupported} past forced upgrade`
         : `${billable} billable cluster-days`;
 }
 const SCENARIOS = [
@@ -42,12 +42,13 @@ function FleetMode() {
     const initialPlanner = readPlannerState();
     const [sel, setSel] = useState<CostScenarioId>(initialPlanner.costScenarioId);
     const [fleet] = useState(initialPlanner.fleetRows);
-    const extendedVersions = new Set(EKS_VERSIONS.filter(v => ['extended', 'eol'].includes(v.status)).map(v => v.version));
+    const extendedVersions = new Set(EKS_VERSIONS.filter(v => v.status === 'extended').map(v => v.version));
     const extC = fleet.filter(row => extendedVersions.has(row.from)).reduce((sum, row) => sum + row.clusters, 0);
     const s = SCENARIOS.find(x => x.id === sel)!;
     const exposure = calculateFleetExtendedSupportFees(fleet, s.months);
     const allClusters = totalClusters(fleet);
     const total = Math.round(exposure.totalFees);
+    const premium = Math.round(exposure.premiumFees);
     const clDays = exposure.billableClusterDays;
     const unsupportedClDays = exposure.unsupportedClusterDays;
     const exposureText = clusterDayExposureText(clDays, unsupportedClDays);
@@ -72,16 +73,17 @@ ${'─'.repeat(42)}
 Scenario : ${s.label} (${s.months} month${s.months !== 1 ? 's' : ''})
 Billable cluster-days modeled : ${clDays.toLocaleString()}
 Total extended fees   : ${fmt(total)}
-Unsupported cluster-days after extended support : ${exposure.unsupportedClusterDays.toLocaleString()}
+Premium over standard : ${fmt(premium)} ($${EXTENDED_SUPPORT_PREMIUM_HOURLY_RATE.toFixed(2)}/cluster/hour; this is what upgrading saves)
+Cluster-days past the AWS auto-upgrade date : ${exposure.unsupportedClusterDays.toLocaleString()}
 ${'─'.repeat(42)}
 Deadline  : ${deadlineText}
 Source    : https://aws.amazon.com/eks/pricing/
 Generated : ${new Date().toISOString().slice(0, 10)} (local)`;
     return (<div className="space-y-5">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <MetricTile label="Billable ext. fees" value={fmt(total)} sublabel={exposureText} accent="danger"/>
+        <MetricTile label="Billable ext. fees" value={fmt(total)} sublabel={`${exposureText} · ${fmt(premium)} is premium over standard`} accent="danger"/>
 	        <MetricTile label="Billable clusters" value={exposure.billableClusters} sublabel={`of ${allClusters}`} accent="warning"/>
-        <MetricTile label="After EOL" value={unsupportedClDays.toLocaleString()} sublabel="unsupported cluster-days" accent={unsupportedClDays > 0 ? 'danger' : 'success'}/>
+        <MetricTile label="Past auto-upgrade" value={unsupportedClDays.toLocaleString()} sublabel="cluster-days after AWS forces the upgrade" accent={unsupportedClDays > 0 ? 'danger' : 'success'}/>
         <MetricTile label="Next deadline" value={deadlineMetric} sublabel={deadlineSub} accent="teal"/>
       </div>
 
@@ -124,7 +126,9 @@ Generated : ${new Date().toISOString().slice(0, 10)} (local)`;
 
     = ${fmt(total)} in this ${s.months}-month window
 
-unsupported_after_eol = ${unsupportedClDays.toLocaleString()} cluster-days`}
+premium over standard ($${EXTENDED_SUPPORT_PREMIUM_HOURLY_RATE.toFixed(2)}/hr) = ${fmt(premium)}
+
+past_auto_upgrade = ${unsupportedClDays.toLocaleString()} cluster-days`}
               </pre>
             </div>
           </div>
@@ -136,8 +140,9 @@ unsupported_after_eol = ${unsupportedClDays.toLocaleString()} cluster-days`}
             'Node count does not affect extended support pricing.',
             'Each control plane = one cluster-hour.',
             'Modeled fees are clipped at the extended support end date.',
-            'If fees drop because the window passed EOL, the missing days are unsupported risk.',
-            'Rate covers security patches and API deprecation.',
+            'When extended support ends, AWS upgrades the control plane automatically. Days past that date are not billed; they mean a forced, unscheduled upgrade.',
+            'Clusters with upgrade policy STANDARD are upgraded automatically when standard support ends and never pay this fee. Leave them out of the fleet rows.',
+            'The $0.60 rate is the $0.10 standard fee plus a $0.50 extended premium. Upgrading saves the premium; the standard fee is paid on any version.',
         ].map((n, i) => (<li key={i} className="flex items-start gap-2">
                   <span className="mt-1 shrink-0 w-1.5 h-1.5 rounded-full bg-border-solid"/>
                   {n}
@@ -164,20 +169,27 @@ function SingleMode() {
     const [months, setMonths] = useState(4);
     const exposure = calculateExtendedSupportFees(version, clusters, months);
     const total = Math.round(exposure.totalFees);
-    const monthly = clusters * HRS * RATE;
+    const premium = Math.round(exposure.premiumFees);
+    // A monthly fee only exists while the version is actually in extended support.
+    const versionStatus = exposure.version?.status;
+    const monthly = versionStatus === 'extended' ? clusters * HRS * RATE : 0;
+    const monthlySub = versionStatus === 'extended'
+        ? `${clusters} cluster${clusters !== 1 ? 's' : ''}`
+        : versionStatus === 'eol' ? 'past extended support' : 'not in extended support yet';
     const unsupportedClusterDays = exposure.unsupportedDays * clusters;
-    const singleClusterDaysText = unsupportedClusterDays > 0 ? `${unsupportedClusterDays.toLocaleString()} after EOL` : 'billable';
+    const singleClusterDaysText = unsupportedClusterDays > 0 ? `${unsupportedClusterDays.toLocaleString()} past forced upgrade` : 'billable';
     const copyText = `EKS Single Release Extended Support Cost Model
 ${'─'.repeat(42)}
 EKS version : ${version}
 Clusters    : ${clusters}
 Delay       : ${months} month${months !== 1 ? 's' : ''}
 Rate        : $${RATE}/cluster/hour
-Monthly fee : ${fmt(monthly)}
+Monthly fee today : ${fmt(monthly)}${versionStatus === 'extended' ? '' : ` (${monthlySub})`}
 Billable days : ${exposure.billableDays}${exposure.billableStart ? ` (${exposure.billableStart} to ${exposure.billableEnd})` : ' (none in modeled window)'}
-Unsupported days after extended support : ${exposure.unsupportedDays}
+Days past the AWS auto-upgrade date : ${exposure.unsupportedDays}
 ${'─'.repeat(42)}
 Total extended support fees : ${fmt(total)}
+Premium over standard       : ${fmt(premium)} ($${EXTENDED_SUPPORT_PREMIUM_HOURLY_RATE.toFixed(2)}/cluster/hour; this is what upgrading saves)
 ${'─'.repeat(42)}
 Source    : https://aws.amazon.com/eks/pricing/
 Generated : ${new Date().toISOString().slice(0, 10)}`;
@@ -212,7 +224,7 @@ Generated : ${new Date().toISOString().slice(0, 10)}`;
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <MetricTile label="Billable ext. fees" value={fmt(total)} sublabel={`${months} month${months !== 1 ? 's' : ''}`} accent="danger"/>
-        <MetricTile label="Monthly fee" value={fmt(Math.round(monthly))} sublabel={`${clusters} cluster${clusters !== 1 ? 's' : ''}`} accent="warning"/>
+        <MetricTile label="Monthly fee today" value={fmt(Math.round(monthly))} sublabel={monthlySub} accent="warning"/>
         <MetricTile label="Cluster-days" value={exposure.billableClusterDays.toLocaleString()} sublabel={singleClusterDaysText}/>
         <MetricTile label="Rate" value="$0.60" sublabel="per cluster/hr"/>
       </div>

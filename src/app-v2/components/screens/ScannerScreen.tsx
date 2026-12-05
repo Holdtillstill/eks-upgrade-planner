@@ -96,6 +96,10 @@ const EXTERNAL_SCANNER_COMMANDS = [
         command: 'kubent --target-version {target} --output json',
     },
     {
+        label: 'EKS upgrade insights',
+        command: 'aws eks list-insights --cluster-name <CLUSTER_NAME>',
+    },
+    {
         label: 'pluto',
         command: 'pluto detect-files -d ./manifests --target-versions k8s=v{target} -o json',
     },
@@ -223,6 +227,9 @@ export function ScannerScreen() {
           <p className="text-[11px] mt-0.5 text-muted-foreground">
             Run here: paste Kubernetes manifests and click Scan manifest, or import kubent/Pluto output. {DEPRECATED_API_RULES.length} selected rules · target EKS {targetVersion} · local only
           </p>
+          <p className="text-[11px] mt-0.5 text-muted-foreground max-w-3xl">
+            The newest removal in this rule set is Kubernetes 1.32, so a running cluster on a supported EKS version no longer serves these APIs. The paste scan is most useful for old manifests and charts in repositories. For a live cluster, use EKS upgrade insights or kubent below.
+          </p>
         </div>
         <div className="flex items-center gap-2.5">
             <StatusPill variant={overallVariant} label={pillLabel} size="sm"/>
@@ -235,7 +242,7 @@ export function ScannerScreen() {
       <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
         {[
             { label: 'Rule coverage', value: `${coverage.ruleCount} APIs` },
-            { label: 'Target blockers', value: `${coverage.blockingRuleCount} rules` },
+            { label: 'Removed at target', value: `${coverage.blockingRuleCount} APIs` },
             { label: 'Active target', value: `EKS ${coverage.targetVersion}` },
             { label: 'Data checked', value: dataCheckedDate },
         ].map(item => (<div key={item.label} className="rounded-lg border border-border bg-card px-3 py-2">
@@ -287,7 +294,7 @@ export function ScannerScreen() {
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
             <div>
               <p className="text-[12px] font-semibold">Target-impact rule library</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{blockingRules.length} rules block or warn before EKS {targetVersion}; static local matching only.</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{blockingRules.length} of these APIs are already removed at EKS {targetVersion}; static local matching only.</p>
             </div>
             <StatusPill variant="info" label={`${DEPRECATED_API_RULES.length} rules`} size="xs"/>
           </div>
@@ -305,7 +312,7 @@ export function ScannerScreen() {
                       <td className="px-3 py-1.5 font-mono">{rule.apiVersion}</td>
                       <td className="px-3 py-1.5">{rule.kind}</td>
                       <td className="px-3 py-1.5 font-mono">{rule.removedIn}</td>
-                      <td className={`px-3 py-1.5 font-semibold ${blocks ? 'text-danger' : 'text-muted-foreground'}`}>{blocks ? `Blocks ${targetVersion}` : 'Later'}</td>
+                      <td className={`px-3 py-1.5 font-semibold ${blocks ? 'text-danger' : 'text-muted-foreground'}`}>{blocks ? `Removed by ${targetVersion}` : 'Later'}</td>
                     </tr>);
                 })}
               </tbody>

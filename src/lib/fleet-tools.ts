@@ -18,12 +18,30 @@ type RowLike = Partial<PlannerFleetRow> & {
   region?: unknown;
 };
 
-function normalizeVersion(value: unknown, fallback: string) {
-  if (typeof value !== 'string') return fallback;
-  const clean = value.replace(/^v/, '').replace(/^EKS\s+/i, '').trim();
+type VersionResolution =
+  | { kind: 'exact'; version: string }
+  | { kind: 'older' | 'newer'; version: string; given: string }
+  | { kind: 'missing'; version: string };
+
+/**
+ * Resolve an imported version against the tracked dataset. A version outside
+ * the dataset is clamped to the nearest tracked release and reported, so an
+ * old cluster shows up as end of life instead of silently taking a sample
+ * default that would understate its risk and cost.
+ */
+function resolveVersion(value: unknown, fallback: string): VersionResolution {
+  const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value : '';
+  const clean = text.replace(/^EKS\s+/i, '').replace(/^v/i, '').trim();
   const minor = /^(\d+)\.(\d+)/.exec(clean);
-  const version = minor ? `${minor[1]}.${minor[2]}` : clean;
-  return ALL_EKS_VERSIONS.includes(version) ? version : fallback;
+  if (!minor) return { kind: 'missing', version: fallback };
+  const version = `${minor[1]}.${minor[2]}`;
+  if (ALL_EKS_VERSIONS.includes(version)) return { kind: 'exact', version };
+  const oldest = ALL_EKS_VERSIONS[0];
+  const newest = ALL_EKS_VERSIONS[ALL_EKS_VERSIONS.length - 1];
+  const rank = (item: string) => Number(item.split('.')[0]) * 1000 + Number(item.split('.')[1]);
+  return rank(version) < rank(oldest)
+    ? { kind: 'older', version: oldest, given: version }
+    : { kind: 'newer', version: newest, given: version };
 }
 
 function normalizeRow(value: RowLike, index: number, warnings: string[]): PlannerFleetRow | null {
@@ -36,11 +54,19 @@ function normalizeRow(value: RowLike, index: number, warnings: string[]): Planne
   const name = typeof nameSource === 'string' && nameSource.trim().length > 0
     ? `${nameSource.trim()}${region ? ` (${region})` : ''}`
     : `imported-scope-${index + 1}`;
-  const from = normalizeVersion(value.from ?? value.fromVersion ?? value.version ?? value.currentVersion, fallback.from);
-  const to = normalizeVersion(value.to ?? value.toVersion ?? value.targetVersion, DEFAULT_PLANNER_STATE.fleetRows[0].to);
+  const source = resolveVersion(value.from ?? value.fromVersion ?? value.version ?? value.currentVersion, fallback.from);
+  const from = source.version;
+  const target = resolveVersion(value.to ?? value.toVersion ?? value.targetVersion, DEFAULT_PLANNER_STATE.fleetRows[0].to);
+  const to = target.version;
   const clusters = Number.isFinite(Number(value.clusters)) ? Math.max(1, Math.round(Number(value.clusters))) : 1;
-  if (from === fallback.from && value.from !== fallback.from && value.version !== fallback.from && value.currentVersion !== fallback.from && value.fromVersion !== fallback.from) {
-    warnings.push(`${name}: source version missing or unsupported; defaulted to EKS ${from}`);
+  if (source.kind === 'missing') {
+    warnings.push(`${name}: no source version found; set it by hand (placeholder EKS ${from})`);
+  }
+  else if (source.kind === 'older') {
+    warnings.push(`${name}: EKS ${source.given} is older than the tracked data; treated as EKS ${from}, which is already end of life`);
+  }
+  else if (source.kind === 'newer') {
+    warnings.push(`${name}: EKS ${source.given} is newer than the tracked data (snapshot may be out of date); treated as EKS ${from}`);
   }
   return {
     id: typeof value.id === 'string' && value.id.trim() ? value.id.trim() : `import-${Date.now()}-${index}`,
@@ -73,8 +99,45 @@ function rowsFromJson(parsed: unknown, warnings: string[]) {
     .filter((row): row is PlannerFleetRow => Boolean(row));
 }
 
+/** Split one CSV or TSV line, honouring double-quoted fields and "" escapes. */
 function splitDelimitedLine(line: string) {
-  return line.includes('\t') ? line.split('\t') : line.split(',');
+  const delimiter = line.includes('\t') ? '\t' : ',';
+  const cells: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (quoted) {
+      if (char === '"' && line[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      }
+      else if (char === '"') {
+        quoted = false;
+      }
+      else {
+        cell += char;
+      }
+    }
+    else if (char === '"' && cell.trim() === '') {
+      quoted = true;
+      cell = '';
+    }
+    else if (char === delimiter) {
+      cells.push(cell);
+      cell = '';
+    }
+    else {
+      cell += char;
+    }
+  }
+  cells.push(cell);
+  return cells;
+}
+
+function csvCell(value: string | number) {
+  const text = String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 function rowsFromDelimited(raw: string, warnings: string[]) {
@@ -141,7 +204,7 @@ export function parseFleetImport(raw: string): FleetImportResult {
 export function fleetToCsv(rows: PlannerFleetRow[]) {
   return [
     'name,from,to,clusters',
-    ...rows.map(row => `${row.name},${row.from},${row.to},${row.clusters}`),
+    ...rows.map(row => [row.name, row.from, row.to, row.clusters].map(csvCell).join(',')),
   ].join('\n');
 }
 

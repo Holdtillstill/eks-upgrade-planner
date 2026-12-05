@@ -4,7 +4,9 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { GateRow } from '../ui/RiskGate';
 import { CopyButton } from '../ui/CopyButton';
 import { StatusPill } from '../ui/StatusPill';
-import { calculateExtendedSupportFees, formatDaysUntilIsoDate, nearestEksDeadline } from '../../data/eks-data';
+import { ADDONS, calculateExtendedSupportFees, formatDaysUntilIsoDate, nearestEksDeadline } from '../../data/eks-data';
+import { readAddonChecklistState } from '../../../lib/addon-state';
+import { addonFleetReadiness } from '../../../lib/addon-readiness';
 import { ALL_EKS_VERSIONS, highestTargetVersion, readPlannerState, totalClusters, versionHopCount, versionPath, type PlannerFleetRow } from '../../../lib/planner-state';
 import { readStoredScannerEvidence, scannerEvidenceIsStale, scannerEvidenceSummary, scannerSummary, type ScannerEvidence } from '../../../lib/scanner-state';
 import { EXECUTION_STATUS_OPTIONS, NODE_MODEL_STORAGE_KEY, executionHistoryMarkdown, executionMarkdown, executionProgress, executionStatusLabel, executionStatusVariant, readExecutionState, updateExecutionStep, writeExecutionState, type ExecutionState, type ExecutionStep, type ExecutionStepStatus } from '../../../lib/execution-state';
@@ -71,8 +73,14 @@ ${model.bullets.map((bullet) => `- ${bullet}`).join('\n')}
 - API removals: tracked in Scanner
 - Execution tracker: update Plan after each hop
 
+## Rollback
+- An in-place control plane upgrade can be rolled back to the previous minor version within 7 days of completing.
+- Rolling back to a version in extended support needs upgrade policy EXTENDED first.
+- Finish workload validation for each hop inside that window before starting the next hop.
+
 ## References
-- https://docs.aws.amazon.com/eks/latest/userguide/update-cluster.html`;
+- https://docs.aws.amazon.com/eks/latest/userguide/update-cluster.html
+- https://docs.aws.amazon.com/eks/latest/userguide/rollback-cluster.html`;
 }
 function buildExecutionTrackerMd(executionState: ExecutionState, fleetGroups: PlannerFleetRow[], nodeModel: NodeModelId) {
     return `# EKS Upgrade Execution Tracker
@@ -107,6 +115,7 @@ function FleetPlan({ onNavigate }: {
     const [planner] = useState(readPlannerState);
     const [scannerEvidence] = useState<ScannerEvidence>(readStoredScannerEvidence);
     const [executionState, setExecutionState] = useState<ExecutionState>(readExecutionState);
+    const [addonChecklistState] = useState(readAddonChecklistState);
     const scannerFindings = scannerEvidence.findings;
     const fleetGroups = planner.fleetRows;
     const scannerTargetVersion = highestTargetVersion(fleetGroups);
@@ -137,6 +146,8 @@ function FleetPlan({ onNavigate }: {
     const deadlineDetail = fleetDeadline
         ? `EKS ${fleetDeadline.version} ${fleetDeadline.phase} ends ${fleetDeadline.date} (${formatDaysUntilIsoDate(fleetDeadline.date)})`
         : 'Version data unavailable';
+    const deadlineStatus = !fleetDeadline ? 'queued' : fleetDeadline.status === 'eol' || fleetDeadline.days < 0 ? 'blocked' : fleetDeadline.status === 'extended' || fleetDeadline.days <= 90 ? 'warning' : 'passed';
+    const addonFleet = addonFleetReadiness(ADDONS, addonChecklistState, scannerTargetVersion);
     return (<div className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
@@ -241,8 +252,8 @@ function FleetPlan({ onNavigate }: {
       <Panel title="Plan gates">
         <div className="px-5 py-2">
           <GateRow label="Fleet scope" status="passed" detail={`${fleetGroups.length} groups · ${totalClusters(fleetGroups)} clusters`}/>
-          <GateRow label="Deadline risk" status="warning" detail={deadlineDetail} actionLabel="Lifecycle" onAction={() => onNavigate('lifecycle')}/>
-          <GateRow label="Add-on readiness" status="warning" detail="3 issues tracked in Add-ons" actionLabel="Review" onAction={() => onNavigate('addons')}/>
+          <GateRow label="Deadline risk" status={deadlineStatus} detail={deadlineDetail} actionLabel="Lifecycle" onAction={() => onNavigate('lifecycle')}/>
+          <GateRow label="Add-on readiness" status={addonFleet.status} detail={addonFleet.detail} actionLabel="Review" onAction={() => onNavigate('addons')}/>
           <GateRow label="Node model" status="passed" detail={`${model.label} execution selected`}/>
           <GateRow label="Deprecated API scan" status={scannerStatus} detail={scannerStatus === 'queued' ? scannerRunDetail : staleScannerEvidence ? `Stale scan - re-scan for EKS ${scannerTargetVersion}` : scannerFindings.length > 0 ? `${scannerSummary(scannerFindings)} unresolved` : scannerEvidenceSummary(scannerEvidence)} actionLabel={scannerStatus === 'passed' ? 'View' : 'Run'} onAction={() => onNavigate('scanner')}/>
           <GateRow label="Execution tracker" status={executionGateStatus} detail={`${execution.done}/${execution.total} done · ${execution.running} running · ${execution.blocked} blocked`}/>
@@ -329,7 +340,7 @@ function SinglePlan() {
     const exposure = calculateExtendedSupportFees(from, cl, delay);
     const fees = Math.round(exposure.totalFees);
     const fmtFees = fees.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-    const md = `# EKS Upgrade Plan: ${from} → ${safeTo}\nGenerated: ${new Date().toISOString().slice(0, 10)}\n\n## Scope\n- Current: EKS ${from}  Target: EKS ${safeTo}\n- Clusters: ${cl}  Delay: ${delay} month${delay !== 1 ? 's' : ''}\n\n## Hops (${hopCount})\n${hops.join(' → ')}\n\n## Extended fees\n${fmtFees} ($0.60 × ${exposure.billableClusterDays.toLocaleString()} cluster-days × 24hr)\n- Billable window: ${exposure.billableStart ? `${exposure.billableStart} to ${exposure.billableEnd}` : 'none in modeled window'}\n- Unsupported days after extended support: ${exposure.unsupportedDays}\n\n## Checklist\n- [ ] PodDisruptionBudgets applied\n- [ ] Deprecated APIs resolved\n- [ ] Add-on versions verified\n- [ ] Maintenance window approved`;
+    const md = `# EKS Upgrade Plan: ${from} → ${safeTo}\nGenerated: ${new Date().toISOString().slice(0, 10)}\n\n## Scope\n- Current: EKS ${from}  Target: EKS ${safeTo}\n- Clusters: ${cl}  Delay: ${delay} month${delay !== 1 ? 's' : ''}\n\n## Hops (${hopCount})\n${hops.join(' → ')}\n\n## Extended fees\n${fmtFees} ($0.60 × ${exposure.billableClusterDays.toLocaleString()} cluster-days × 24hr)\n- Billable window: ${exposure.billableStart ? `${exposure.billableStart} to ${exposure.billableEnd}` : 'none in modeled window'}\n- Days past the AWS auto-upgrade date: ${exposure.unsupportedDays}\n\n## Checklist\n- [ ] PodDisruptionBudgets applied\n- [ ] Deprecated APIs resolved\n- [ ] Add-on versions verified\n- [ ] Maintenance window approved`;
     return (<div className="space-y-5">
       <Panel title="Single release inputs">
         <div className="p-5 grid grid-cols-2 sm:grid-cols-4 gap-5">

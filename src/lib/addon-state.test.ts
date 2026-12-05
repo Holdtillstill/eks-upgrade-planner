@@ -43,9 +43,8 @@ describe('addon-state', () => {
       dataCheckedAt: '2026-06-14',
       capturedAt: '2026-06-14T12:00:00.000Z',
     });
-    expect(addonEvidenceIsStale(state, 'coredns', '1.35', '2026-06-14')).toBe(false);
-    expect(addonEvidenceIsStale(state, 'coredns', '1.36', '2026-06-14')).toBe(true);
-    expect(addonEvidenceIsStale(state, 'coredns', '1.35', '2026-06-15')).toBe(true);
+    expect(addonEvidenceIsStale(state, 'coredns', '1.35')).toBe(false);
+    expect(addonEvidenceIsStale(state, 'coredns', '1.36')).toBe(true);
     expect(addonEvidenceMeta(state, 'coredns')).toContain('target EKS 1.35');
   });
 

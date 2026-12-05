@@ -3,6 +3,8 @@ export interface AddonChecklistEntry {
   targetVersion: string | null;
   dataCheckedAt: string | null;
   capturedAt: string | null;
+  /** The team does not run this add-on, so it needs no validation evidence. */
+  notUsed?: boolean;
 }
 
 export type AddonChecklistState = Record<string, AddonChecklistEntry>;
@@ -24,6 +26,7 @@ function normalizeAddonChecklistEntry(value: unknown): AddonChecklistEntry {
     targetVersion: typeof entry.targetVersion === 'string' ? entry.targetVersion : null,
     dataCheckedAt: typeof entry.dataCheckedAt === 'string' ? entry.dataCheckedAt : null,
     capturedAt: typeof entry.capturedAt === 'string' ? entry.capturedAt : null,
+    ...(entry.notUsed === true ? { notUsed: true } : {}),
   };
 }
 
@@ -88,14 +91,34 @@ export function updateAddonChecklistEntry(
       targetVersion,
       dataCheckedAt,
       capturedAt: new Date().toISOString(),
+      ...(state[addonId]?.notUsed ? { notUsed: true } : {}),
     },
   };
 }
 
-export function addonEvidenceIsStale(state: AddonChecklistState, addonId: string, targetVersion: string, dataCheckedAt: string) {
+export function addonIsNotUsed(state: AddonChecklistState, addonId: string) {
+  return state[addonId]?.notUsed === true;
+}
+
+export function setAddonNotUsed(state: AddonChecklistState, addonId: string, notUsed: boolean): AddonChecklistState {
+  const current = state[addonId] ?? { checked: [], targetVersion: null, dataCheckedAt: null, capturedAt: null };
+  const { notUsed: _previous, ...rest } = current;
+  void _previous;
+  return {
+    ...state,
+    [addonId]: notUsed ? { ...rest, notUsed: true } : rest,
+  };
+}
+
+/**
+ * Evidence goes stale when the upgrade target changes. A newer lifecycle data
+ * snapshot alone does not invalidate it: platform-version bumps move that date
+ * often and say nothing about whether an add-on was validated for the target.
+ */
+export function addonEvidenceIsStale(state: AddonChecklistState, addonId: string, targetVersion: string) {
   const entry = state[addonId];
-  if (!entry || entry.checked.length === 0) return false;
-  return entry.targetVersion !== targetVersion || entry.dataCheckedAt !== dataCheckedAt;
+  if (!entry || entry.checked.length === 0 || entry.notUsed) return false;
+  return entry.targetVersion !== targetVersion;
 }
 
 export function addonEvidenceMeta(state: AddonChecklistState, addonId: string) {

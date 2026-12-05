@@ -54,6 +54,13 @@ export const DEFAULT_PLANNER_STATE: PlannerState = {
   completedPacketSteps: [],
 };
 
+/** True while the fleet is still the built-in example rows, so screens can say so. */
+export function isSampleFleet(rows: PlannerFleetRow[]) {
+  const sample = DEFAULT_PLANNER_STATE.fleetRows;
+  return rows.length === sample.length
+    && rows.every((row, index) => row.name === sample[index].name && row.clusters === sample[index].clusters && row.from === sample[index].from && row.to === sample[index].to);
+}
+
 function isPacketStepId(value: unknown): value is PacketStepId {
   return typeof value === 'string' && PACKET_STEPS.some(step => step.id === value);
 }

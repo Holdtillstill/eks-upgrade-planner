@@ -31,6 +31,20 @@ export const publicAddons = [
 
 const pricingNote = 'Control-plane support tier pricing only. Worker nodes, Fargate, EBS, data transfer, IPv4, and add-on costs are not included.';
 const latestVersion = publicEksVersions[0];
+const ROUTE_SUMMARIES = {
+  '/app': 'the full planning workspace with fleet rows, readiness gates and exports.',
+  '/eks/versions': 'release, standard support and extended support dates for every tracked EKS version.',
+  '/eks/extended-support-cost-calculator': 'what staying on a version costs per cluster and per fleet.',
+  '/eks/upgrade-planner': 'the hop-by-hop upgrade path and a copyable change plan.',
+  '/eks/deprecated-api-scanner': 'a browser-local check of manifests for removed Kubernetes API versions.',
+  '/eks/addons': 'validation checklists and commands for common EKS add-ons.',
+  '/eks/evidence-pack': 'a change packet assembled from what you recorded, ready for Jira, ServiceNow or Markdown.',
+};
+
+function routeSummary(path) {
+  return ROUTE_SUMMARIES[path] ?? 'part of the EKS upgrade planning workflow.';
+}
+
 const stableRoutes = [
   '/',
   '/app',
@@ -177,8 +191,8 @@ export const publicRoutes = [
     sections: [
       ...featureSections(),
       {
-        heading: 'SEO landing routes',
-        items: stableRoutes.slice(1).map((path) => `Open ${path} for a focused EKS planning workflow with route-specific metadata and crawlable static content.`),
+        heading: 'Tools in the planner',
+        items: stableRoutes.slice(1).map((path) => `${path}: ${routeSummary(path)}`),
       },
     ],
   }),
