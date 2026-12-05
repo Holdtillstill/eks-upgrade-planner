@@ -1,6 +1,22 @@
 name: Deploy static site
 
 on:
+  # Every merge to main that changes the site goes live, so merged EKS data
+  # refreshes reach users without a manual step. Docs-only and infra-only
+  # merges are skipped. The job tests, lints and builds before it uploads.
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - '.github/workflows/static-deploy.yml'
   workflow_dispatch:
 
 permissions:

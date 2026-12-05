@@ -125,6 +125,8 @@ Expected incremental cost is lowest when production is S3/CloudFront and EKS is
 only a shared, on-demand preview target. A dedicated EKS cluster or dedicated
 ALB for this app would cost more than the app justifies.
 
-The production static deploy workflow is manual-only by design. Do not deploy
-on every push unless there is a deliberate release process that justifies the
-Actions minutes, S3 sync, CloudFront invalidation, and public smoke-test runs.
+The production static deploy workflow runs on every merge to `main` that
+changes the site (source, public files, build scripts or dependencies), and can
+also be started by hand. This is what lets a merged EKS data refresh reach the
+live site. Docs-only and infrastructure-only merges do not deploy. Each run
+tests, lints and builds before it uploads, and smoke-tests the live site after.
